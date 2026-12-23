@@ -50,19 +50,10 @@ class Panneau(discord.ui.View):
             json.dump(hist, open(HIST_FILE, "w"))
 
             a = v["att"]
-            e = discord.Embed(
-                title="💎  TA VIDÉO EST PRÊTE",
-                description=("**Poste-la sur plusieurs comptes.**\n"
-                             "Elle marche pas ? Reviens cliquer pour en avoir une autre 🔁"),
-                color=0xE11D2E)
-            e.set_image(url="attachment://ta_video.png")
-            files = [discord.File("ta_video.png")]
-            if a.size < it.guild.filesize_limit - 400_000:  # marge pour la bannière
-                files.append(await a.to_file())
-                await it.followup.send(embed=e, files=files, ephemeral=True)
+            if a.size < it.guild.filesize_limit:
+                await it.followup.send("# 🎬 TA VIDÉO À TESTER", file=await a.to_file(), ephemeral=True)
             else:  # trop lourde pour être renvoyée par un bot → lien Discord, elle se lit quand même dans le chat
-                await it.followup.send(embed=e, files=files, ephemeral=True)
-                await it.followup.send(a.url, ephemeral=True)
+                await it.followup.send(f"# 🎬 TA VIDÉO À TESTER\n{a.url}", ephemeral=True)
         except Exception as ex:
             print("Erreur:", repr(ex))
             await it.followup.send("❌ Petit souci, réessaie dans 1 minute.", ephemeral=True)
@@ -83,18 +74,7 @@ bot = Bot()
 @bot.tree.command(name="installer_video", description="Poste le panneau vidéo dans ce salon")
 @app_commands.default_permissions(administrator=True)
 async def installer_video(it: discord.Interaction):
-    e = discord.Embed(
-        title="💎  VIDÉO À TESTER",
-        description=(
-            "**1.** Appuie sur le bouton 👇 tu reçois une vidéo\n"
-            "**2.** Poste-la sur **plusieurs comptes**\n"
-            "**3.** Elle marche ? 🔥 Elle passe dans **#vidéo-gagnante** → tu n'as plus qu'à la reprendre\n"
-            "**4.** Elle marche pas ? 🔁 Reviens ici et prends-en une autre\n\n"
-            "🎯 Objectif : **trouver la gagnante et faire un max de subs**\n"
-            "🔒 Toi seul vois ta vidéo."),
-        color=0xE11D2E)
-    e.set_image(url="attachment://banner.png")
-    await it.channel.send(embed=e, view=Panneau(), file=discord.File("banner.png"))
+    await it.channel.send("# APPUIE SUR LE BOUTON EN BAS POUR RECEVOIR UNE VIDÉO À TESTER 👇", view=Panneau())
     await it.response.send_message("✅ Panneau installé !", ephemeral=True)
 
 if __name__ == "__main__":
