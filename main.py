@@ -1,6 +1,7 @@
 import os, json, random, sys
 import discord
 from discord import app_commands
+import liens
 
 STOCK_ID = int(os.environ.get("STOCK_CHANNEL_ID", "1573994663713706179"))  # salon privé où tu déposes les vidéos
 HIST_FILE = "historique.json"
@@ -66,6 +67,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
+        self.add_view(liens.PanneauLiens())
         self.add_view(Panneau())  # le bouton marche encore après un redémarrage
         await self.tree.sync()
 
@@ -76,6 +78,12 @@ bot = Bot()
 async def installer_video(it: discord.Interaction):
     await it.channel.send("# APPUIE SUR LE BOUTON EN BAS POUR RECEVOIR UNE VIDÉO À TESTER 👇", view=Panneau())
     await it.response.send_message("✅ Panneau installé !", ephemeral=True)
+
+@bot.tree.command(name="installer_liens", description="Crée le salon privé admin avec le bouton CRÉER UN LIEN")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def installer_liens(it: discord.Interaction):
+    await liens.installer(it)
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:
