@@ -32,35 +32,52 @@ async def list_videos(client):
                 vids.append({"id": f"{m.id}-{a.id}", "att": a})
     return vids
 
-class Panneau(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
+async def donner_video(it: discord.Interaction):
+    await it.response.defer(ephemeral=True, thinking=True)
+    titre = messages.emojis(it.guild, "# :prime_video: TA VIDÉO À TESTER")
+    try:
+        videos = await list_videos(it.client)
+        if not videos:
+            return await it.followup.send("❌ Aucune vidéo dispo pour le moment, reviens plus tard.", ephemeral=True)
 
-    @discord.ui.button(label="🎬   OBTENIR UNE VIDÉO   🎬", style=discord.ButtonStyle.danger, custom_id="prime_video")
-    async def obtenir(self, it: discord.Interaction, _):
-        await it.response.defer(ephemeral=True, thinking=True)
-        try:
-            videos = await list_videos(it.client)
-            if not videos:
-                return await it.followup.send("❌ Aucune vidéo dispo pour le moment, reviens plus tard.", ephemeral=True)
+        uid = str(it.user.id)
+        seen = hist["seen"].setdefault(uid, [])
+        if {v["id"] for v in videos} <= set(seen):
+            seen.clear()  # il a tout vu → on recommence
+        v = pick(videos, set(seen), hist["counts"])
+        seen.append(v["id"])
+        hist["counts"][v["id"]] = hist["counts"].get(v["id"], 0) + 1
+        json.dump(hist, open(HIST_FILE, "w"))
 
-            uid = str(it.user.id)
-            seen = hist["seen"].setdefault(uid, [])
-            if {v["id"] for v in videos} <= set(seen):
-                seen.clear()  # il a tout vu → on recommence
-            v = pick(videos, set(seen), hist["counts"])
-            seen.append(v["id"])
-            hist["counts"][v["id"]] = hist["counts"].get(v["id"], 0) + 1
-            json.dump(hist, open(HIST_FILE, "w"))
+        a = v["att"]
+        if a.size < it.guild.filesize_limit:
+            await it.followup.send(titre, file=await a.to_file(), ephemeral=True)
+        else:  # trop lourde pour être renvoyée par un bot → lien Discord, elle se lit quand même dans le chat
+            await it.followup.send(f"{titre}\n{a.url}", ephemeral=True)
+    except Exception as ex:
+        print("Erreur:", repr(ex))
+        await it.followup.send("❌ Petit souci, réessaie dans 1 minute.", ephemeral=True)
 
-            a = v["att"]
-            if a.size < it.guild.filesize_limit:
-                await it.followup.send("# 🎬 TA VIDÉO À TESTER", file=await a.to_file(), ephemeral=True)
-            else:  # trop lourde pour être renvoyée par un bot → lien Discord, elle se lit quand même dans le chat
-                await it.followup.send(f"# 🎬 TA VIDÉO À TESTER\n{a.url}", ephemeral=True)
-        except Exception as ex:
-            print("Erreur:", repr(ex))
-            await it.followup.send("❌ Petit souci, réessaie dans 1 minute.", ephemeral=True)
+class BoutonVideo(discord.ui.Button):
+    def __init__(self, emoji=None):
+        super().__init__(label="OBTENIR UNE VIDÉO", style=discord.ButtonStyle.danger, custom_id="prime_video", emoji=emoji)
+
+    async def callback(self, it: discord.Interaction):
+        await donner_video(it)
+
+TEXTE_VIDEO = """## :prime_video: PRENDS TA VIDÉO
+:prime_un: Appuie sur **le bouton**
+:prime_deux: Télécharge **la vidéo**
+:prime_trois: Poste-la sur **tes comptes**
+---
+:prime_feu: **Plus tu testes, plus tu as de chances de percer !**"""
+
+def panneau_video(salon):
+    """-> (message, fichiers) : bannière, étapes et bouton dans le même cadre."""
+    b = messages.Brouillon(salon, messages.COULEURS["Rouge"], ("videos.webp", (messages.IMAGES / "videos.webp").read_bytes()), TEXTE_VIDEO)
+    vue = b.message()
+    vue.children[0].add_item(discord.ui.ActionRow(BoutonVideo(messages.emojis(salon.guild, ":prime_video:"))))
+    return vue, b.fichiers()
 
 class Bot(discord.Client):
     def __init__(self):
@@ -71,7 +88,7 @@ class Bot(discord.Client):
 
     async def setup_hook(self):
         self.add_view(liens.PanneauLiens())
-        self.add_view(Panneau())  # le bouton marche encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(BoutonVideo()))  # le bouton marche encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)
@@ -81,9 +98,21 @@ bot = Bot()
 
 @bot.tree.command(name="installer_video", description="Poste le panneau vidéo dans ce salon")
 @app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
 async def installer_video(it: discord.Interaction):
-    await it.channel.send("# APPUIE SUR LE BOUTON EN BAS POUR RECEVOIR UNE VIDÉO À TESTER 👇", view=Panneau())
-    await it.response.send_message("✅ Panneau installé !", ephemeral=True)
+    if not await liens.admin(it):
+        return
+    await it.response.defer(ephemeral=True, thinking=True)
+    try:
+        anciens = [m async for m in it.channel.history(limit=200) if m.author.id == it.guild.me.id and any('"prime_video"' in json.dumps(c.to_dict()) for c in m.components)]
+        vue, fichiers = panneau_video(it.channel)
+        await it.channel.send(view=vue, files=fichiers, silent=True)
+        for m in anciens:  # le nouveau est en ligne : on enlève l'ancien
+            await m.delete()
+    except discord.HTTPException as ex:
+        print("Panneau vidéo:", repr(ex))
+        return await it.followup.send("❌ Discord a refusé. Donne-moi « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».", ephemeral=True)
+    await it.followup.send("✅ Panneau installé !", ephemeral=True)
 
 @bot.tree.command(name="installer_liens", description="Crée le salon privé admin avec le bouton CRÉER UN LIEN")
 @app_commands.default_permissions(administrator=True)
