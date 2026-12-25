@@ -1,0 +1,43 @@
+"""python test_messages.py : vérifie les messages sans se connecter à Discord."""
+import asyncio
+from types import SimpleNamespace as N
+from unittest.mock import AsyncMock, MagicMock
+import discord, messages as m
+
+def salon(i, nom):
+    return N(id=i, name=nom, mention=f"<#{i}>", jump_url=f"https://discord.com/channels/9/{i}", send=AsyncMock(return_value=N(jump_url="https://ok")))
+paie, ent = salon(1, "『💰』preuves-de-paie"), salon(2, "╰┈➤{ 🔊 ENTRETIEN }")
+g = N(channels=[paie, ent], filesize_limit=10**7)
+paie.guild = ent.guild = g
+
+async def test():
+    assert m.mentions(g, "va dans #entretien. #inconnu\n## Titre\n-# petit <#5>") == "va dans <#2>. #inconnu\n## Titre\n-# petit <#5>"
+    assert m.adresse(g, "#preuves-de-paie").endswith("/1") and m.adresse(g, "https://a.fr/x") and not m.adresse(g, "javascript:x")
+    for nom, (c, img, texte) in m.MODELES.items():
+        it = MagicMock(guild=g, channel=paie, message=None, response=AsyncMock(), followup=AsyncMock(), edit_original_response=AsyncMock())
+        it.permissions.administrator = False
+        await m.ouvrir(it, nom, None, None)
+        it.response.send_modal.assert_not_called()  # réservé aux admins
+        it.permissions.administrator = True
+        await m.ouvrir(it, nom, None, None)
+        form = it.response.send_modal.call_args[0][0]
+        form.to_dict()
+        form.texte._value, form.bouton._value, form.lien._value = texte or "Salut #entretien", "Voir", "#entretien"
+        await form.on_submit(it)
+        vue = it.followup.send.call_args.kwargs["view"]
+        vue.to_components()
+        paie.send.reset_mock()
+        await asyncio.gather(vue.envoyer(it), vue.envoyer(it))
+        paie.send.assert_awaited_once()  # double clic = un seul envoi
+        k = paie.send.call_args.kwargs
+        comp = k["view"].to_components()[0]
+        assert comp["accent_color"] == c and comp["components"][-1]["components"][0]["url"].endswith("/2")
+        assert [f.filename for f in k["files"]] == ([img] if img else [])
+    form.bouton._value, form.lien._value = "Voir", "nimporte"
+    it.followup.send.reset_mock(); it.message = object()
+    await form.on_submit(it)
+    it.response.edit_message.assert_awaited_once()
+    assert "enlevé le bouton" in it.followup.send.call_args[0][0]
+
+if __name__ == "__main__":
+    asyncio.run(test()); print("test ok")

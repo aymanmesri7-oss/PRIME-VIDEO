@@ -2,6 +2,7 @@ import os, json, random, sys
 import discord
 from discord import app_commands
 import liens
+import messages
 
 STOCK_ID = int(os.environ.get("STOCK_CHANNEL_ID", "1573994663713706179"))  # salon privé où tu déposes les vidéos
 HIST_FILE = "historique.json"
@@ -84,6 +85,14 @@ async def installer_video(it: discord.Interaction):
 @app_commands.guild_only()
 async def installer_liens(it: discord.Interaction):
     await liens.installer(it)
+
+@bot.tree.command(name="envoyer", description="Estelle envoie un message au style PRIME (tu vois l'aperçu avant)")
+@app_commands.describe(modele="Un message déjà prêt, ou libre", image="Ta bannière (remplace celle du modèle)", salon="Où l'envoyer (sinon : ici)")
+@app_commands.choices(modele=[app_commands.Choice(name=n, value=n) for n in messages.MODELES])
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def envoyer(it: discord.Interaction, modele: str, image: discord.Attachment | None = None, salon: discord.TextChannel | None = None):
+    await messages.ouvrir(it, modele, image, salon)
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:
