@@ -5,6 +5,7 @@ from discord import ui
 import liens
 
 ROUGE, OR = 0xE11D2E, 0xD4A843
+COULEURS = {"Rouge": ROUGE, "Doré": OR, "Bleu": 0x2F7BFF, "Vert": 0x1FB866}
 IMAGES = pathlib.Path(__file__).parent / "images"
 
 # nom : (couleur, bannière, texte). Dans le texte, une ligne « --- » fait un trait et « #salon » devient cliquable.
@@ -37,16 +38,35 @@ Ici, tu vois les paies envoyées aux VA.
 🪙 **Mode de paiement :** crypto
 ---
 🔥 **La prochaine, c'est peut-être la tienne !**"""),
-    "Entretien Instagram": (OR, None, """# 🎙️ Passe ton entretien Instagram
-3 entretiens par jour, viens à celui que tu veux :
+    "Entretien Instagram": (ROUGE, "instagram.png", """## :prime_micro: REJOINS-NOUS SUR INSTAGRAM
+**Viens passer ton entretien, y'en a 3 par jour !**
 ---
-🇧🇯 **10h • 15h • 20h**
-🇲🇬 **12h • 17h • 22h**
+### :prime_cloche: LES HORAIRES
+🇧🇯 **10h • 15h • 20h** au Bénin
+🇲🇬 **12h • 17h • 22h** à Madagascar
 ---
-👉 Entre dans #ENTRETIEN à l'heure pile.
-
-**Un seul entretien et tu peux rejoindre l'équipe PRIME. 💎**"""),
+:prime_fleche: **Choisis ton heure et entre dans #ENTRETIEN**
+:prime_diamant: **L'équipe PRIME t'attend !**"""),
 }
+BOUTONS = {"Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+
+EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
+SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎"}
+
+async def charger_emojis(client):
+    """Donne à Estelle les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""
+    try:
+        EMOJIS.update({e.name: str(e) for e in await client.fetch_application_emojis()})
+        for f in (IMAGES / "emojis").glob("*.gif"):
+            if f.stem not in EMOJIS:
+                EMOJIS[f.stem] = str(await client.create_application_emoji(name=f.stem, image=f.read_bytes()))
+    except discord.HTTPException as ex:
+        print("Emojis:", repr(ex))  # les emojis normaux prennent le relais
+
+def emojis(guild, texte):
+    """« :nom: » devient l'emoji d'Estelle ou celui du serveur."""
+    serveur = {e.name: str(e) for e in guild.emojis}
+    return re.sub(r"(?<!<)(?<!<a):(\w+):", lambda m: EMOJIS.get(m[1]) or serveur.get(m[1]) or SECOURS.get(m[1]) or m[0], texte)
 
 def trouver(guild, nom):
     """« preuves-de-paie » trouve aussi « 『💰』preuves-de-paie »."""
@@ -75,7 +95,7 @@ class Brouillon:
         c = ui.Container(accent_colour=self.couleur)
         if self.image:
             c.add_item(ui.MediaGallery(discord.MediaGalleryItem(f"attachment://{self.image[0]}")))
-        blocs = [b.strip() for b in re.split(r"(?m)^\s*-{3,}\s*$", mentions(self.salon.guild, self.texte)) if b.strip()]
+        blocs = [b.strip() for b in re.split(r"(?m)^\s*-{3,}\s*$", emojis(self.salon.guild, mentions(self.salon.guild, self.texte))) if b.strip()]
         for i, bloc in enumerate(blocs):
             if i:
                 c.add_item(ui.Separator())
@@ -148,7 +168,7 @@ class Formulaire(ui.Modal, title="Ton message"):
         if alerte:
             await it.followup.send(alerte, ephemeral=True)
 
-async def ouvrir(it, modele, image, salon):
+async def ouvrir(it, modele, image, salon, couleur_choisie=None):
     if not await liens.admin(it):
         return
     couleur, banniere, texte = MODELES[modele]
@@ -161,4 +181,6 @@ async def ouvrir(it, modele, image, salon):
             img = (f"image.{ext}", await asyncio.wait_for(image.read(), 2))
         except (asyncio.TimeoutError, discord.HTTPException):
             return await it.response.send_message("❌ Image trop longue à charger, prends-en une plus légère.", ephemeral=True)
-    await it.response.send_modal(Formulaire(Brouillon(salon or it.channel, couleur, img, texte)))
+    b = Brouillon(salon or it.channel, COULEURS.get(couleur_choisie, couleur), img, texte)
+    b.bouton, b.lien = BOUTONS.get(modele, ("", ""))
+    await it.response.send_modal(Formulaire(b))
