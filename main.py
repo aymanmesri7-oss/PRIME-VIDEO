@@ -3,6 +3,7 @@ import discord
 from discord import app_commands
 import liens
 import messages
+import rangs
 import vocal
 
 STOCK_ID = int(os.environ.get("STOCK_CHANNEL_ID", "1573994663713706179"))  # salon privé où tu déposes les vidéos
@@ -97,6 +98,12 @@ async def installer_liens(it: discord.Interaction):
 @app_commands.guild_only()
 async def envoyer(it: discord.Interaction, modele: str, image: discord.Attachment | None = None, salon: discord.TextChannel | None = None, couleur: str | None = None):
     await messages.ouvrir(it, modele, image, salon, couleur)
+
+@bot.tree.command(name="rangs", description="Poste ou met à jour le message des rangs dans les-rangs")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def commande_rangs(it: discord.Interaction):
+    await rangs.commande(it)
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:
