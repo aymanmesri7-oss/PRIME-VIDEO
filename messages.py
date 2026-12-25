@@ -38,6 +38,22 @@ De **0,50 $** à **1,00 $** par sub.
 🔥 **Suis tes abonnés et monte de palier !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
+    "Annonce entretiens (dorée)": (OR, "annonce_or.png", """@everyone
+## :prime_cloche: BONJOUR À TOUS !
+:prime_diamant: **Venez passer votre entretien pour rejoindre l'équipe PRIME**
+---
+:prime_calendrier: **3 ENTRETIENS PAR JOUR :**
+🇧🇯 **BÉNIN : 10h • 15h • 20h**
+🇲🇬 **MADAGASCAR : 12h • 17h • 22h**
+---
+:prime_micro: **Ça se passe en vocal dans #ENTRETIEN**
+:prime_fleche: **Soyez présents et à l'heure !**
+:prime_piece: **On vous attend, venez faire du cash !**"""),
+    "Témoignages (dorée)": (OR, "temoignages_or.png", """## :prime_micro: ILS BOSSENT AVEC NOUS
+**Ici, nos VA te racontent comment ça se passe.**
+---
+:prime_fleche: **Lis leurs messages juste en dessous**
+:prime_diamant: **Le prochain témoignage, c'est peut-être le tien !**"""),
     "Entretien Instagram": (ROUGE, "instagram.png", """## :prime_micro: REJOINS-NOUS SUR INSTAGRAM
 **Viens passer ton entretien, y'en a 3 par jour !**
 ---
@@ -48,7 +64,7 @@ De **0,50 $** à **1,00 $** par sub.
 :prime_fleche: **Choisis ton heure et entre dans #ENTRETIEN**
 :prime_diamant: **L'équipe PRIME t'attend !**"""),
 }
-BOUTONS = {"Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+BOUTONS = {"Annonce entretiens (dorée)": ("Rejoindre le vocal", "#ENTRETIEN"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
 EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
