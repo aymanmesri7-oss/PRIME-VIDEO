@@ -1,4 +1,4 @@
-"""Estelle reste 24h/24 dans le vocal ENTRETIEN, micro et casque coupés."""
+"""Estelle reste 24h/24 dans le vocal ENTRETIEN, casque coupé, micro ouvert."""
 import discord
 from discord.ext import tasks
 
@@ -10,12 +10,12 @@ async def rejoindre(client):
         return print("Vocal: salon introuvable")
     moi = salon.guild.me
     v = moi.voice
-    if v and v.channel and v.channel.id == VOCAL_ID and v.self_mute and v.self_deaf:
+    if v and v.channel and v.channel.id == VOCAL_ID and not v.self_mute and v.self_deaf:
         return
     if not salon.permissions_for(moi).connect:
         return print("Vocal: il manque la permission « Se connecter »")
     # simple présence, sans flux audio : elle n'entend rien et n'envoie rien
-    await salon.guild.change_voice_state(channel=salon, self_mute=True, self_deaf=True)
+    await salon.guild.change_voice_state(channel=salon, self_mute=False, self_deaf=True)
 
 def boucle(client):
     @tasks.loop(seconds=30)  # remet Estelle dans le vocal après une coupure ou une expulsion
