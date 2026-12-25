@@ -64,7 +64,23 @@ De **0,50 $** à **1,00 $** par sub.
 :prime_fleche: **Choisis ton heure et entre dans #ENTRETIEN**
 :prime_diamant: **L'équipe PRIME t'attend !**"""),
 }
-BOUTONS = {"Annonce entretiens (dorée)": ("Rejoindre le vocal", "#ENTRETIEN"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+for h in (10, 15, 20):  # heures du Bénin ; Madagascar = +2h
+    MODELES[f"Rappel {h}h"] = (OR, "direct_rappel.png", f"""@everyone
+## :prime_cloche: L'ENTRETIEN DE {h}H VA COMMENCER !
+🇧🇯 **BÉNIN : {h}h**
+🇲🇬 **MADAGASCAR : {h + 2}h**
+---
+:prime_micro: **Rejoignez le vocal maintenant : #ENTRETIEN**
+:prime_fleche: **On commence dans 10 minutes, soyez à l'heure !**""")
+MODELES["Fin de journée (à demain)"] = (OR, "direct_demain.png", """## :prime_cloche: C'EST FINI POUR AUJOURD'HUI !
+:prime_diamant: **Merci à tous ceux qui sont venus**
+---
+:prime_calendrier: **PROCHAINS ENTRETIENS, DEMAIN :**
+🇧🇯 **BÉNIN : 10h • 15h • 20h**
+🇲🇬 **MADAGASCAR : 12h • 17h • 22h**
+---
+:prime_fleche: **Soyez là demain dans #ENTRETIEN !**""")
+BOUTONS = dict.fromkeys(("Rappel 10h", "Rappel 15h", "Rappel 20h", "Fin de journée (à demain)"), ("Rejoindre le vocal", "#ENTRETIEN")) | {"Annonce entretiens (dorée)": ("Rejoindre le vocal", "#ENTRETIEN"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
 EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
