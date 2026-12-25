@@ -98,7 +98,7 @@ VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️"}  # seulement en rouge
 
 async def charger_emojis(client):
     """Donne à Estelle les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""

@@ -9,46 +9,44 @@ SALON = "les-rangs"
 ROUGE = 0xE0142F
 BANNIERE = "rangs.webp"
 TITRE = "Obtiens ton rang"  # sert aussi à reconnaître le message déjà envoyé
-RANGS = [  # (emoji du serveur, rôle, subs)
-    ("emoji_16", "👑・PRIME", "2 500"),
-    ("emoji_15", "💎・DIAMANT III", "2 000"),
-    ("emoji_14", "💎・DIAMANT II", "1 750"),
-    ("emoji_13", "💎・DIAMANT I", "1 500"),
-    ("emoji_12", "💠・PLATINE III", "1 200"),
-    ("emoji_11", "💠・PLATINE II", "1 000"),
-    ("emoji_10", "💠・PLATINE I", "800"),
-    ("emoji_9", "🥇・OR III", "600"),
-    ("emoji_8", "🥇・OR II", "500"),
-    ("emoji_7", "🥇・OR I", "400"),
-    ("emoji_6", "🥈・ARGENT III", "250"),
-    ("emoji_5", "🥈・ARGENT II", "175"),
-    ("emoji_4", "🥈・ARGENT I", "100"),
-    ("emoji_3", "🥉・BRONZE III", "50"),
-    ("emoji_2", "🥉・BRONZE II", "25"),
-    ("emoji_1", "🥉・BRONZE I", "10"),
+RANGS = [  # (badge animé d'Estelle, id du rôle : on peut renommer le rôle, le nombre de subs est dans son nom)
+    ("rang_prime", 1579940811670425732),
+    ("rang_diamant_3", 1586157583922634832),
+    ("rang_diamant_2", 1586157534320795718),
+    ("rang_diamant_1", 1586157384789795006),
+    ("rang_platine_3", 1586157292804513915),
+    ("rang_platine_2", 1586157200961962065),
+    ("rang_platine_1", 1586157058116558909),
+    ("rang_or_3", 1586156943884554250),
+    ("rang_or_2", 1586154543962525786),
+    ("rang_or_1", 1586154630348415127),
+    ("rang_argent_3", 1586154124561350768),
+    ("rang_argent_2", 1586154304190812181),
+    ("rang_argent_1", 1586154381559079002),
+    ("rang_bronze_3", 1579940144247480351),
+    ("rang_bronze_2", 1579940345616011445),
+    ("rang_bronze_1", 1579940629352415403),
 ]
 verrou = asyncio.Lock()  # deux /rangs en même temps : un seul message
 
 def texte(guild):
-    """-> (texte, problèmes). Noms exacts : le rôle « PRIME » du bot n'est jamais pris pour « 👑・PRIME »."""
+    """-> (texte, problèmes)"""
     lignes, problemes = [], []
-    def unique(genre, liste, nom):
-        trouves = [x for x in liste if x.name == nom]
-        if len(trouves) != 1:
-            problemes.append(f"{genre} « {nom} » " + ("en double" if trouves else "introuvable"))
-            return None
-        return trouves[0]
-    for nom_emoji, nom_role, subs in RANGS:
-        emoji, role = unique("emoji", guild.emojis, nom_emoji), unique("rôle", guild.roles, nom_role)
+    for badge, role_id in RANGS:
+        emoji, role = messages.EMOJIS.get(badge), guild.get_role(role_id)
+        if not emoji:
+            problemes.append(f"badge « {badge} » introuvable")
+        if not role:
+            problemes.append(f"rôle du badge « {badge} » introuvable")
         if emoji and role:
-            lignes.append(f"{emoji} {role.mention} **{subs} subs**")
-    return f"# 🏆 {TITRE}\n" + "\n".join(lignes) + """
+            lignes.append(f"{emoji} {role.mention}")
+    return f"## :prime_trophee: {TITRE}\n" + "\n".join(lignes) + """
 ---
-## ⚡ Comment monter
-1️⃣ Fais des subs avec ton lien
-2️⃣ Atteins un palier
-3️⃣ Reçois ton rang
--# 🎮 Une saison = 2 semaines. Fais au moins la moitié de ton palier pour garder ton rang.""", problemes
+## :prime_eclair: Comment monter
+:prime_un: Fais des subs avec **ton lien**
+:prime_deux: Atteins **un palier**
+:prime_trois: Reçois **ton rang**
+-# :prime_chrono: Une saison = 2 semaines. Fais au moins la moitié de ton palier pour garder ton rang.""", problemes
 
 async def publier(guild):
     """-> la réponse à montrer à l'admin."""

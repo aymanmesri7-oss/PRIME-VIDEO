@@ -4,17 +4,15 @@ from types import SimpleNamespace as N
 from unittest.mock import AsyncMock, MagicMock
 import discord, rangs as r
 
-class Emoji(N):
-    def __str__(self): return f"<:{self.name}:{self.id}>"
+r.messages.EMOJIS.update({b: f"<a:{b}:{100 + i}>" for i, (b, _) in enumerate(r.RANGS)}, prime_trophee="<a:prime_trophee:9>")
 
 def monde():
-    emojis = [Emoji(name=e, id=100 + i) for i, (e, _, _) in enumerate(r.RANGS)]
-    roles = [N(name="PRIME", mention="<@&666>")] + [N(name=n, mention=f"<@&{200 + i}>") for i, (_, n, _) in enumerate(r.RANGS)]
+    roles = {i: N(mention=f"<@&{i}>") for _, i in r.RANGS}
     passe = []
     async def history(limit):
         for m in passe: yield m
     s = N(id=1, name="『🏆』les-rangs", mention="<#1>", history=history, send=AsyncMock(return_value=N(jump_url="neuf")), permissions_for=lambda _: discord.Permissions.all())
-    s.guild = N(channels=[s], emojis=emojis, roles=roles, me=N(id=7))
+    s.guild = N(channels=[s], emojis=[], roles=roles, get_role=roles.get, me=N(id=7))
     return s, passe
 
 async def test():
@@ -25,8 +23,9 @@ async def test():
     c = k["view"].to_components()[0]
     assert c["accent_color"] == 0xE0142F and [x["type"] for x in c["components"]] == [12, 10, 14, 10]
     lignes = c["components"][1]["content"].split("\n")
-    assert len(lignes) == 17 and lignes[1] == "<:emoji_16:100> <@&200> **2 500 subs**" and lignes[16] == "<:emoji_1:115> <@&215> **10 subs**"
-    assert "666" not in str(c) and c["components"][3]["content"].split("\n")[-1].startswith("-# 🎮")
+    assert lignes[0] == "## <a:prime_trophee:9> Obtiens ton rang" and len(lignes) == 17
+    assert lignes[1] == "<a:rang_prime:100> <@&1579940811670425732>" and lignes[16] == "<a:rang_bronze_1:115> <@&1579940629352415403>"
+    assert "Comment monter" in c["components"][3]["content"]
     assert k["files"][0].filename == "rangs.webp"
 
     # déjà envoyé : on modifie ; le message d'un autre ou un autre message d'Estelle ne compte pas
@@ -41,11 +40,16 @@ async def test():
     assert bon.edit.call_args.kwargs["allowed_mentions"].to_dict() == {"parse": []}
 
     # il manque quelque chose : rien ne part, et on dit quoi
-    for casse, attendu in ((lambda g: g.roles.pop(1), "rôle « 👑・PRIME » introuvable"), (lambda g: g.emojis.pop(2), "emoji « emoji_14 » introuvable"), (lambda g: g.roles.append(g.roles[3]), "en double"), (lambda g: g.channels.clear(), "salon « les-rangs » introuvable")):
+    for casse, attendu in ((lambda g: g.roles.pop(1579940811670425732), "rôle du badge « rang_prime » introuvable"), (lambda g: g.channels.clear(), "salon « les-rangs » introuvable")):
         s, _ = monde()
         casse(s.guild)
         assert attendu in await r.publier(s.guild)
         s.send.assert_not_called()
+    del r.messages.EMOJIS["rang_or_1"]
+    s, _ = monde()
+    assert "badge « rang_or_1 » introuvable" in await r.publier(s.guild)
+    s.send.assert_not_called()
+    r.messages.EMOJIS["rang_or_1"] = "x"
     s, _ = monde()
     s.permissions_for = lambda _: discord.Permissions(view_channel=True, send_messages=True, attach_files=True)
     assert "anciens messages" in await r.publier(s.guild)
