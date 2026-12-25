@@ -7,14 +7,14 @@ import discord, messages as m
 def salon(i, nom):
     return N(id=i, name=nom, mention=f"<#{i}>", jump_url=f"https://discord.com/channels/9/{i}", send=AsyncMock(return_value=N(jump_url="https://ok")))
 paie, ent = salon(1, "『💰』preuves-de-paie"), salon(2, "╰┈➤{ 🔊 ENTRETIEN }")
-g = N(channels=[paie, ent], filesize_limit=10**7, emojis=[])
+g = N(channels=[paie, ent], filesize_limit=10**7, emojis=[], me=N(id=7))
 paie.guild = ent.guild = g
 
 async def test():
-    client = N(fetch_application_emojis=AsyncMock(return_value=[]), create_application_emoji=AsyncMock(side_effect=lambda name, image: f"<a:{name}:7>"))
+    client = N(user=N(id=7), fetch_application_emojis=AsyncMock(return_value=[]), create_application_emoji=AsyncMock(side_effect=lambda name, image: f"<a:{name}:7>"))
     assert m.emojis(g, ":prime_micro: 10:15:20 :rien:") == "🎙️ 10:15:20 :rien:"  # secours
     await m.charger_emojis(client)
-    assert set(m.EMOJIS) >= set(m.SECOURS)
+    assert set(m.EMOJIS[7]) >= set(m.SECOURS)
     assert m.emojis(g, ":prime_micro: <a:x:1> <:y:2>") == "<a:prime_micro:7> <a:x:1> <:y:2>"
     assert m.mentions(g, "va dans #entretien. #inconnu\n## Titre\n-# petit <#5>") == "va dans <#2>. #inconnu\n## Titre\n-# petit <#5>"
     assert m.adresse(g, "#preuves-de-paie").endswith("/1") and m.adresse(g, "https://a.fr/x") and not m.adresse(g, "javascript:x")

@@ -1,5 +1,5 @@
 """/envoyer (admins) : Estelle poste un message au style PRIME (cadre coloré, bannière, texte, bouton), avec aperçu avant l'envoi."""
-import asyncio, io, pathlib, re
+import asyncio, collections, io, pathlib, re
 import discord
 from discord import ui
 import liens
@@ -29,13 +29,13 @@ MODELES = {
     "Message libre": (ROUGE, None, ""),
     "Grille de paiement (rouge)": (ROUGE, "paie_rouge.png", GRILLE),
     "Grille de paiement (dorée)": (OR, "paie_or.png", GRILLE),
-    "Découvre tes subs": (ROUGE, "subs.png", """## 📈 Tes subs, c'est ta paie
+    "Découvre tes subs": (ROUGE, "subs.png", """## :prime_courbe: Tes subs, c'est ta paie
 Chaque abonné qui passe par **ton lien** compte pour toi.
 ---
-💎 **Plus tu as de subs, plus ton prix par sub monte**
+:prime_diamant: **Plus tu as de subs, plus ton prix par sub monte**
 De **0,50 $** à **1,00 $** par sub.
 ---
-🔥 **Suis tes abonnés et monte de palier !**"""),
+:prime_feu: **Suis tes abonnés et monte de palier !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
@@ -95,25 +95,26 @@ BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15
 
 VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 
-EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
+EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗"}  # seulement en rouge
 
 async def charger_emojis(client):
-    """Donne à Estelle les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""
+    """Donne au bot les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""
+    siens = EMOJIS[client.user.id]
     try:
-        EMOJIS.update({e.name: str(e) for e in await client.fetch_application_emojis()})
+        siens.update({e.name: str(e) for e in await client.fetch_application_emojis()})
         for f in (IMAGES / "emojis").glob("*.gif"):
-            if f.stem not in EMOJIS:
-                EMOJIS[f.stem] = str(await client.create_application_emoji(name=f.stem, image=f.read_bytes()))
+            if f.stem not in siens:
+                siens[f.stem] = str(await client.create_application_emoji(name=f.stem, image=f.read_bytes()))
     except discord.HTTPException as ex:
         print("Emojis:", repr(ex))  # les emojis normaux prennent le relais
 
 def emojis(guild, texte):
-    """« :nom: » devient l'emoji d'Estelle ou celui du serveur."""
+    """« :nom: » devient l'emoji du bot ou celui du serveur."""
     serveur = {e.name: str(e) for e in guild.emojis}
-    return re.sub(r"(?<!<)(?<!<a):(\w+):", lambda m: EMOJIS.get(m[1]) or serveur.get(m[1]) or SECOURS.get(m[1]) or m[0], texte)
+    return re.sub(r"(?<!<)(?<!<a):(\w+):", lambda m: EMOJIS[guild.me.id].get(m[1]) or serveur.get(m[1]) or SECOURS.get(m[1]) or m[0], texte)
 
 def trouver(guild, nom):
     """« preuves-de-paie » trouve aussi « 『💰』preuves-de-paie »."""

@@ -33,7 +33,7 @@ def texte(guild):
     """-> (texte, problèmes)"""
     lignes, problemes = [], []
     for badge, role_id in RANGS:
-        emoji, role = messages.EMOJIS.get(badge), guild.get_role(role_id)
+        emoji, role = messages.EMOJIS[guild.me.id].get(badge), guild.get_role(role_id)
         if not emoji:
             problemes.append(f"badge « {badge} » introuvable")
         if not role:

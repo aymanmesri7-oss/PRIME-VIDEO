@@ -1,8 +1,9 @@
-import os, json, random, sys
+import asyncio, os, json, random, sys
 import discord
 from discord import app_commands
 import liens
 import messages
+import prime
 import rangs
 import vocal
 
@@ -65,19 +66,38 @@ class BoutonVideo(discord.ui.Button):
     async def callback(self, it: discord.Interaction):
         await donner_video(it)
 
-TEXTE_VIDEO = """## :prime_video: PRENDS TA VIDÉO
+# un panneau : (bouton, emoji du bouton, bannière, texte)
+PANNEAU_VIDEO = (BoutonVideo, ":prime_video:", "videos.webp", """## :prime_video: PRENDS TA VIDÉO
 :prime_un: Appuie sur **le bouton**
 :prime_deux: Télécharge **la vidéo**
 :prime_trois: Poste-la sur **tes comptes**
 ---
-:prime_feu: **Plus tu testes, plus tu as de chances de percer !**"""
+:prime_feu: **Plus tu testes, plus tu as de chances de percer !**""")
+PANNEAU_LIEN = (liens.BoutonLien, ":prime_lien:", "lien.webp", """## :prime_lien: CRÉE LE LIEN D'UN VA
+:prime_un: Appuie sur **le bouton**
+:prime_deux: Colle **le pseudo du VA**
+:prime_trois: Envoie-lui **son lien**""")
 
-def panneau_video(salon):
+def panneau(salon, bouton, emoji, banniere, texte):
     """-> (message, fichiers) : bannière, étapes et bouton dans le même cadre."""
-    b = messages.Brouillon(salon, messages.COULEURS["Rouge"], ("videos.webp", (messages.IMAGES / "videos.webp").read_bytes()), TEXTE_VIDEO)
+    b = messages.Brouillon(salon, messages.ROUGE, (banniere, (messages.IMAGES / banniere).read_bytes()), texte)
     vue = b.message()
-    vue.children[0].add_item(discord.ui.ActionRow(BoutonVideo(messages.emojis(salon.guild, ":prime_video:"))))
+    vue.children[0].add_item(discord.ui.ActionRow(bouton(messages.emojis(salon.guild, emoji))))
     return vue, b.fichiers()
+
+async def poser(it, salon, modele):
+    """Poste le panneau, puis enlève l'ancien (reconnu à son bouton)."""
+    try:
+        marque = json.dumps(modele[0]().custom_id)
+        anciens = [m async for m in salon.history(limit=200) if m.author.id == it.guild.me.id and any(marque in json.dumps(c.to_dict()) for c in m.components)]
+        vue, fichiers = panneau(salon, *modele)
+        await salon.send(view=vue, files=fichiers, silent=True)
+        for m in anciens:
+            await m.delete()
+    except discord.HTTPException as ex:
+        print("Panneau:", repr(ex))
+        return await it.followup.send("❌ Discord a refusé. Donne-moi « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».", ephemeral=True)
+    await it.followup.send(f"✅ Panneau installé : {salon.mention}", ephemeral=True)
 
 class Bot(discord.Client):
     def __init__(self):
@@ -87,8 +107,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        self.add_view(liens.PanneauLiens())
-        self.add_view(discord.ui.View(timeout=None).add_item(BoutonVideo()))  # le bouton marche encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()))  # les boutons marchent encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)
@@ -103,24 +122,24 @@ async def installer_video(it: discord.Interaction):
     if not await liens.admin(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
-    try:
-        anciens = [m async for m in it.channel.history(limit=200) if m.author.id == it.guild.me.id and any('"prime_video"' in json.dumps(c.to_dict()) for c in m.components)]
-        vue, fichiers = panneau_video(it.channel)
-        await it.channel.send(view=vue, files=fichiers, silent=True)
-        for m in anciens:  # le nouveau est en ligne : on enlève l'ancien
-            await m.delete()
-    except discord.HTTPException as ex:
-        print("Panneau vidéo:", repr(ex))
-        return await it.followup.send("❌ Discord a refusé. Donne-moi « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».", ephemeral=True)
-    await it.followup.send("✅ Panneau installé !", ephemeral=True)
+    await poser(it, it.channel, PANNEAU_VIDEO)
 
 @bot.tree.command(name="installer_liens", description="Crée le salon privé admin avec le bouton CRÉER UN LIEN")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def installer_liens(it: discord.Interaction):
-    await liens.installer(it)
+    if not await liens.admin(it):
+        return
+    await it.response.defer(ephemeral=True, thinking=True)
+    try:
+        salon = messages.trouver(it.guild, liens.SALON) or await it.guild.create_text_channel(liens.SALON, overwrites={
+            it.guild.default_role: discord.PermissionOverwrite(view_channel=False),  # les admins voient toujours tout
+            it.guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True)})
+    except discord.Forbidden:
+        return await it.followup.send("❌ Donne-moi la permission « Gérer les salons », puis retape la commande.", ephemeral=True)
+    await poser(it, salon, PANNEAU_LIEN)
 
-@bot.tree.command(name="envoyer", description="Estelle envoie un message au style PRIME (tu vois l'aperçu avant)")
+@app_commands.command(name="envoyer", description="Le bot envoie un message au style PRIME (tu vois l'aperçu avant)")
 @app_commands.describe(modele="Un message déjà prêt, ou libre", image="Ta bannière (remplace celle du modèle)", salon="Où l'envoyer (sinon : ici)", couleur="La bande sur le côté")
 @app_commands.choices(modele=[app_commands.Choice(name=n, value=n) for n in messages.MODELES], couleur=[app_commands.Choice(name=n, value=n) for n in messages.COULEURS])
 @app_commands.default_permissions(administrator=True)
@@ -128,11 +147,37 @@ async def installer_liens(it: discord.Interaction):
 async def envoyer(it: discord.Interaction, modele: str, image: discord.Attachment | None = None, salon: discord.TextChannel | None = None, couleur: str | None = None):
     await messages.ouvrir(it, modele, image, salon, couleur)
 
-@bot.tree.command(name="rangs", description="Poste ou met à jour le message des rangs dans les-rangs")
+@app_commands.command(name="rangs", description="Poste ou met à jour le message des rangs dans les-rangs")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def commande_rangs(it: discord.Interaction):
     await rangs.commande(it)
+
+@app_commands.command(name="installer_prime", description="PRIME reprend les salons d'argent : grille, subs, preuves, rangs")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def installer_prime(it: discord.Interaction):
+    await prime.commande(it)
+
+PRIME_TOKEN = os.environ.get("PRIME_TOKEN", "").strip()
+bot.tree.add_command(envoyer)
+if not PRIME_TOKEN:
+    bot.tree.add_command(commande_rangs)  # sans PRIME, Estelle garde les rangs
+
+async def lancer():
+    discord.utils.setup_logging()
+    async def allumer_prime():
+        try:
+            async with prime.Prime(bot) as p:
+                for c in (envoyer, commande_rangs, installer_prime):
+                    p.tree.add_command(c)
+                await p.start(PRIME_TOKEN)
+        except Exception as ex:  # mauvais token : Estelle continue sans lui
+            print("PRIME ne démarre pas:", type(ex).__name__, ex)
+    async with bot, asyncio.TaskGroup() as g:
+        if PRIME_TOKEN:
+            g.create_task(allumer_prime())
+        await bot.start(os.environ["DISCORD_TOKEN"])
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:
@@ -143,4 +188,4 @@ if __name__ == "__main__":
         assert pick(vids, {"0", "1", "2", "3", "4"}, counts)
         print("test ok")
     else:
-        bot.run(os.environ["DISCORD_TOKEN"])
+        asyncio.run(lancer())

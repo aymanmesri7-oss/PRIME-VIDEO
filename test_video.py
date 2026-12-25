@@ -4,7 +4,7 @@ from types import SimpleNamespace as N
 from unittest.mock import AsyncMock, MagicMock
 import discord, main as v, messages
 
-messages.EMOJIS.update(prime_video="<a:prime_video:1586164159513366538>", prime_feu="<a:prime_feu:8>")
+messages.EMOJIS[7].update(prime_video="<a:prime_video:1586164159513366538>", prime_feu="<a:prime_feu:8>")
 moi = N(id=7)
 g = N(channels=[], emojis=[], me=moi, filesize_limit=10**7)
 
@@ -14,8 +14,8 @@ def ancien(auteur, vue):
 
 async def test():
     vieux = ancien(7, discord.ui.View(timeout=None).add_item(v.BoutonVideo()))
-    v2 = ancien(7, v.panneau_video(N(guild=g, mention=""))[0])
-    autre, humain = ancien(7, v.liens.PanneauLiens()), ancien(9, discord.ui.View(timeout=None).add_item(v.BoutonVideo()))
+    v2 = ancien(7, v.panneau(N(guild=g, mention=""), *v.PANNEAU_VIDEO)[0])
+    autre, humain = ancien(7, discord.ui.View(timeout=None).add_item(v.liens.BoutonLien())), ancien(9, discord.ui.View(timeout=None).add_item(v.BoutonVideo()))
     async def history(limit):
         for m in (vieux, v2, autre, humain): yield m
     salon = N(guild=g, mention="<#1>", history=history, send=AsyncMock())

@@ -6,7 +6,7 @@ import discord
 URL = os.environ.get("PRIME_LINK_URL", "https://app.heyyybio.com").rstrip("/")
 MODELE = os.environ.get("MODELE", "stella1")  # alias de la page à dupliquer (lien « arza57 »)
 DESTINATION = os.environ.get("DESTINATION", "https://onlyfans.com/stellaaprivate/c1")
-SALON = "🔗・créer-un-lien"
+SALON = "créer-un-lien"
 PREFIXE = MODELE.rstrip("0123456789")
 verrou = asyncio.Lock()  # un lien à la fois : deux clics en même temps ne prennent pas le même numéro
 
@@ -75,27 +75,13 @@ class Formulaire(discord.ui.Modal, title="Créer un lien"):
             await it.response.defer(thinking=True)
             await it.followup.send(await reponse(self.pseudo.value), allowed_mentions=discord.AllowedMentions.none())
 
-class PanneauLiens(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
+class BoutonLien(discord.ui.Button):
+    def __init__(self, emoji=None):
+        super().__init__(label="CRÉER UN LIEN", style=discord.ButtonStyle.danger, custom_id="prime_lien", emoji=emoji)
 
-    @discord.ui.button(label="🔗   CRÉER UN LIEN   🔗", style=discord.ButtonStyle.danger, custom_id="prime_lien")
-    async def creer(self, it: discord.Interaction, _):
+    async def callback(self, it: discord.Interaction):
         if await admin(it):
             await it.response.send_modal(Formulaire())
-
-async def installer(it: discord.Interaction):
-    if not await admin(it):
-        return
-    await it.response.defer(ephemeral=True)
-    try:
-        salon = discord.utils.get(it.guild.text_channels, name=SALON) or await it.guild.create_text_channel(SALON, overwrites={
-            it.guild.default_role: discord.PermissionOverwrite(view_channel=False),  # les admins voient toujours tout
-            it.guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True)})
-        await salon.send("# APPUIE SUR LE BOUTON EN BAS POUR CRÉER UN LIEN 👇", view=PanneauLiens())
-    except discord.Forbidden:
-        return await it.followup.send("❌ Donne-moi la permission « Gérer les salons », puis retape la commande.", ephemeral=True)
-    await it.followup.send(f"✅ C'est prêt : {salon.mention}", ephemeral=True)
 
 if __name__ == "__main__":  # test : PRIME_LINK_URL et PRIME_LINK_KEY d'un PRIME Link de test, jamais le vrai
     assert alias_suivant([]) == "stella2"

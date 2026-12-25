@@ -4,7 +4,7 @@ from types import SimpleNamespace as N
 from unittest.mock import AsyncMock, MagicMock
 import discord, rangs as r
 
-r.messages.EMOJIS.update({b: f"<a:{b}:{100 + i}>" for i, (b, _) in enumerate(r.RANGS)}, prime_trophee="<a:prime_trophee:9>")
+r.messages.EMOJIS[7].update({b: f"<a:{b}:{100 + i}>" for i, (b, _) in enumerate(r.RANGS)}, prime_trophee="<a:prime_trophee:9>")
 
 def monde():
     roles = {i: N(mention=f"<@&{i}>") for _, i in r.RANGS}
@@ -45,11 +45,11 @@ async def test():
         casse(s.guild)
         assert attendu in await r.publier(s.guild)
         s.send.assert_not_called()
-    del r.messages.EMOJIS["rang_or_1"]
+    del r.messages.EMOJIS[7]["rang_or_1"]
     s, _ = monde()
     assert "badge « rang_or_1 » introuvable" in await r.publier(s.guild)
     s.send.assert_not_called()
-    r.messages.EMOJIS["rang_or_1"] = "x"
+    r.messages.EMOJIS[7]["rang_or_1"] = "x"
     s, _ = monde()
     s.permissions_for = lambda _: discord.Permissions(view_channel=True, send_messages=True, attach_files=True)
     assert "anciens messages" in await r.publier(s.guild)
