@@ -3,6 +3,7 @@ import discord
 from discord import app_commands
 import liens
 import messages
+import vocal
 
 STOCK_ID = int(os.environ.get("STOCK_CHANNEL_ID", "1573994663713706179"))  # salon privé où tu déposes les vidéos
 HIST_FILE = "historique.json"
@@ -72,6 +73,8 @@ class Bot(discord.Client):
         self.add_view(Panneau())  # le bouton marche encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
+        self.vocal = vocal.boucle(self)
+        self.vocal.start()
 
 bot = Bot()
 
