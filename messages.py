@@ -38,6 +38,18 @@ De **0,50 $** à **1,00 $** par sub.
 🔥 **Suis tes abonnés et monte de palier !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
+    "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
+On a fait partie des **meilleures agences OFM de France**. On a revu **toute notre stratégie**, et on est **de retour dans le game** pour **tout défoncer**. 🔥
+---
+## :prime_courbe: Notre but
+Maintenant, on vise plus haut : devenir **une des meilleures agences OFM au monde**.
+## :prime_micro: Une équipe, pas des numéros
+Nos VA sont au Bénin 🇧🇯 et à Madagascar 🇲🇬. Ici, tu parles **direct avec les boss**.
+## :prime_piece: Zéro scam : tu bosses, tu es payé
+**Jusqu'à 1 $ par sub**, toutes les 2 semaines. Tout est dans #grille-de-paie-va
+---
+### :prime_fleche: Regarde la vidéo en dessous, puis viens nous voir
+-# PRIME. Prochaine étape : le sommet."""),
     "Annonce entretiens (dorée)": (OR, "annonce_or.png", """@everyone
 # :prime_cloche: PASSE TON ENTRETIEN
 **C'est en vocal, sur ce serveur. Choisis une heure et viens.**
@@ -79,7 +91,9 @@ MODELES["Fin de journée (à demain)"] = (OR, "direct_demain.png", """# :prime_c
 # 🇧🇯 10h • 15h • 20h
 # 🇲🇬 12h • 17h • 22h""")
 VOCAL = ("🎙️ REJOINDRE LE VOCAL", "#ENTRETIEN")
-BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15h", "Rappel 20h", "On est en entretien"), VOCAL) | {"Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15h", "Rappel 20h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+
+VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 
 EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
@@ -119,9 +133,10 @@ class Brouillon:
     def __init__(self, salon, couleur, image, texte):  # image : (nom, contenu) ou None
         self.salon, self.couleur, self.image, self.texte = salon, couleur, image, texte
         self.bouton = self.lien = ""
+        self.video = None  # (nom, contenu)
 
     def fichiers(self):
-        return [discord.File(io.BytesIO(self.image[1]), self.image[0])] if self.image else []
+        return [discord.File(io.BytesIO(contenu), nom) for nom, contenu in filter(None, (self.image, self.video))]
 
     def cadre(self):
         c = ui.Container(accent_colour=self.couleur)
@@ -134,6 +149,8 @@ class Brouillon:
             c.add_item(ui.TextDisplay(bloc))
         if self.bouton:
             c.add_item(ui.ActionRow(ui.Button(label=self.bouton, url=adresse(self.salon.guild, self.lien))))
+        if self.video:
+            c.add_item(ui.MediaGallery(discord.MediaGalleryItem(f"attachment://{self.video[0]}")))
         return c
 
     def message(self):
@@ -217,5 +234,7 @@ async def ouvrir(it, modele, image, salon, couleur_choisie=None):
     if couleur == OR:
         texte = texte.replace(":prime_", ":or_")
     b = Brouillon(salon or it.channel, couleur, img, texte)
+    if modele in VIDEOS:
+        b.video = (VIDEOS[modele], (IMAGES / VIDEOS[modele]).read_bytes())
     b.bouton, b.lien = BOUTONS.get(modele, ("", ""))
     await it.response.send_modal(Formulaire(b))

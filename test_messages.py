@@ -36,8 +36,9 @@ async def test():
         paie.send.assert_awaited_once()  # double clic = un seul envoi
         k = paie.send.call_args.kwargs
         comp = k["view"].to_components()[0]
-        assert comp["accent_color"] == c and comp["components"][-1]["components"][0]["url"].endswith("/2")
-        assert [f.filename for f in k["files"]] == ([img] if img else [])
+        assert comp["accent_color"] == c and next(c for c in comp["components"] if c["type"] == 1)["components"][0]["url"].endswith("/2")
+        assert [f.filename for f in k["files"]] == [f for f in (img, m.VIDEOS.get(nom)) if f]
+        assert (comp["components"][-1]["type"] == 12) == (nom in m.VIDEOS)  # la vidéo est tout en bas
     form.bouton._value, form.lien._value = "Voir", "nimporte"
     it.followup.send.reset_mock(); it.message = object()
     await form.on_submit(it)
