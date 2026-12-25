@@ -9,17 +9,22 @@ COULEURS = {"Rouge": ROUGE, "Doré": OR, "Bleu": 0x2F7BFF, "Vert": 0x1FB866}
 IMAGES = pathlib.Path(__file__).parent / "images"
 
 # nom : (couleur, bannière, texte). Dans le texte, une ligne « --- » fait un trait et « #salon » devient cliquable.
-GRILLE = """## 💎 Ta grille de paiement
-Tu es payé **pour chaque abonné** que tu ramènes.
+GRILLE = """## :prime_piece: CHAQUE SUB TE RAPPORTE
+**C'est aussi simple que ça !**
 ---
-📅 **Paiement :** toutes les 2 semaines
-🪙 **Mode de paiement :** crypto
+### :prime_courbe: COMBIEN TU GAGNES
+**150 subs = 75 $**
+**500 subs = 300 $**
+**1 000 subs = 900 $**
+**1 500 subs = 1 500 $**
 ---
-### 📈 Comment ça marche ?
-Quand tu montes de palier, **tous tes subs** passent au nouveau prix.
-**500 subs × 0,60 $ = 300 $**
+:prime_calendrier: **Payé toutes les 2 semaines, en crypto**
+:prime_diamant: **Plus tu ramènes, plus tu gagnes !**"""
+PREUVES = """## :prime_piece: ILS ONT ÉTÉ PAYÉS
+**Ici, tu vois les paies envoyées à l'équipe.**
 ---
-🔥 **Plus tu ramènes, plus tu gagnes.**"""
+:prime_calendrier: **Payé toutes les 2 semaines, en crypto**
+:prime_diamant: **La prochaine, c'est peut-être la tienne !**"""
 MODELES = {
     "Message libre": (ROUGE, None, ""),
     "Grille de paiement (rouge)": (ROUGE, "paie_rouge.png", GRILLE),
@@ -31,13 +36,8 @@ Chaque abonné qui passe par **ton lien** compte pour toi.
 De **0,50 $** à **1,00 $** par sub.
 ---
 🔥 **Suis tes abonnés et monte de palier !**"""),
-    "Preuves de paie": (ROUGE, "preuves.png", """## 💸 Les paies de l'équipe
-Ici, tu vois les paies envoyées aux VA.
----
-📅 **Paiement :** toutes les 2 semaines
-🪙 **Mode de paiement :** crypto
----
-🔥 **La prochaine, c'est peut-être la tienne !**"""),
+    "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
+    "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Entretien Instagram": (ROUGE, "instagram.png", """## :prime_micro: REJOINS-NOUS SUR INSTAGRAM
 **Viens passer ton entretien, y'en a 3 par jour !**
 ---
@@ -48,10 +48,11 @@ Ici, tu vois les paies envoyées aux VA.
 :prime_fleche: **Choisis ton heure et entre dans #ENTRETIEN**
 :prime_diamant: **L'équipe PRIME t'attend !**"""),
 }
-BOUTONS = {"Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+BOUTONS = {"Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
 EMOJIS = {}  # nom -> emoji animé d'Estelle, rempli au démarrage
-SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎"}
+SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
+SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
 
 async def charger_emojis(client):
     """Donne à Estelle les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""
@@ -181,6 +182,9 @@ async def ouvrir(it, modele, image, salon, couleur_choisie=None):
             img = (f"image.{ext}", await asyncio.wait_for(image.read(), 2))
         except (asyncio.TimeoutError, discord.HTTPException):
             return await it.response.send_message("❌ Image trop longue à charger, prends-en une plus légère.", ephemeral=True)
-    b = Brouillon(salon or it.channel, COULEURS.get(couleur_choisie, couleur), img, texte)
+    couleur = COULEURS.get(couleur_choisie, couleur)
+    if couleur == OR:
+        texte = texte.replace(":prime_", ":or_")
+    b = Brouillon(salon or it.channel, couleur, img, texte)
     b.bouton, b.lien = BOUTONS.get(modele, ("", ""))
     await it.response.send_modal(Formulaire(b))
