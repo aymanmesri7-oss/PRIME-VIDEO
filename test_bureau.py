@@ -44,7 +44,7 @@ async def test():
     s, msgs = monde("📸-koffi229", GENS, 500)
     assert (await b.proprietaire(s)) is va
     await asyncio.gather(poster(s), poster(s)); m, = msgs  # pas de doublon
-    assert m.author.id == PRIME and "FÉLICITATIONS <@3>" in b.resume(m) and "enregistré cette vidéo pour toi" in b.resume(m)
+    assert m.author.id == PRIME and "FÉLICITATIONS <@3>" in b.resume(m) and "Regarde cette vidéo explicative" in b.resume(m)
     assert m.noms == [b.NOM_IMAGE, "video.mov"] and m.k["allowed_mentions"].to_dict()["users"] == [3] and not m.k["silent"]
     b.estelle = N(get_guild=lambda i: s.guild); b.arrivee.rattraper = AsyncMock(return_value=0)
     it = MagicMock(guild=s.guild, response=AsyncMock(), followup=AsyncMock()); it.permissions.administrator = True
