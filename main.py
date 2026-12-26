@@ -1,6 +1,7 @@
 import asyncio, os, json, random, sys
 import discord
 from discord import app_commands
+import bureau
 import liens
 import messages
 import prime
@@ -113,7 +114,16 @@ class Bot(discord.Client):
         self.vocal = vocal.boucle(self)
         self.vocal.start()
 
+    async def on_guild_channel_create(self, salon):
+        await bureau.nouveau(salon)
+
 bot = Bot()
+
+@bot.tree.command(name="bureaux", description="Met la bannière avec le prénom dans tous les bureaux qui ne l'ont pas")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def commande_bureaux(it: discord.Interaction):
+    await bureau.commande(it)
 
 @bot.tree.command(name="installer_video", description="Poste le panneau vidéo dans ce salon")
 @app_commands.default_permissions(administrator=True)
