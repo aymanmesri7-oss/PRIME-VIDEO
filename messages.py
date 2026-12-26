@@ -86,6 +86,17 @@ https://discord.gg/RdkKa3yHB
     "Challenge": (ROUGE, "challenge.webp", """## :prime_eclair: PRÊT POUR LE CHALLENGE ?
 :prime_cible: **Le défi est annoncé ici.**
 :prime_trophee: **Tu le gagnes, tu prends la récompense !**"""),
+    "Flex": (ROUGE, "flex.webp", """## :prime_feu: C'EST L'HEURE DE FLEXER
+:prime_argent: **Poste tes subs, tes paies, tes résultats.**
+:prime_trophee: **Montre à l'équipe ce que tu vaux !**"""),
+    "Vidéos gagnantes": (ROUGE, "gagnantes.webp", """## :prime_trophee: LES VIDÉOS GAGNANTES
+:prime_un: **Télécharge une vidéo.**
+:prime_deux: **Poste-la.**
+:prime_fusee: **Ce sont celles qui marchent le mieux !**"""),
+    "Story": (ROUGE, "story.webp", """## :prime_telephone: TA STORY DU JOUR
+:prime_un: **Télécharge une image juste en dessous.**
+:prime_deux: **Mets-la en story.**
+:prime_feu: **Une story par jour, tous les jours !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
@@ -140,15 +151,23 @@ MODELES["Fin de journée (à demain)"] = (OR, "direct_demain.png", """# :prime_c
 ---
 # 🇧🇯 10h • 15h • 20h
 # 🇲🇬 12h • 17h • 22h""")
+# formation : salon -> (titre, phrase). La vidéo est en bas du cadre ; emplacement.mp4 = vidéo noire en attendant la vraie.
+ETAPES = {"créer-un-compte": "CRÉE TON COMPTE", "activer-la-2fa": "ACTIVE LA 2FA", "le-warm-up": "LE WARM-UP", "la-publication": "LA PUBLICATION", "le-secret": "LE SECRET"}
+for i, (salon, nom) in enumerate(ETAPES.items(), 1):
+    suite = [*ETAPES, None][i]
+    fin = f":prime_fleche: **C'est fait ? Passe à l'étape {i + 1} :** #{suite}" if suite else ":prime_trophee: **Tu as tout vu. Maintenant, à toi de jouer !**"
+    MODELES[f"Étape {i}"] = (ROUGE, f"etape_{i}.webp", f"""## :prime_fusee: ÉTAPE {i} : {nom}
+:prime_video: **{"On commence ici" if i == 1 else f"Tu es à l'étape {i}"}. Regarde cette vidéo.**
+{fin}""")
 VOCAL = ("🎙️ REJOINDRE LE VOCAL", "#ENTRETIEN")
 BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15h", "Rappel 20h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
-VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
+VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)}  # tout en bas du cadre
 
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_attention": "⚠️", "prime_cadeau": "🎁", "prime_argent": "💵", "prime_cible": "🎯", "prime_fusee": "🚀", "prime_couronne": "👑", "prime_etoile": "⭐"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_attention": "⚠️", "prime_cadeau": "🎁", "prime_argent": "💵", "prime_cible": "🎯", "prime_fusee": "🚀", "prime_couronne": "👑", "prime_etoile": "⭐", "prime_telephone": "📱"}  # seulement en rouge
 
 async def charger_emojis(client):
     """Donne au bot les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""
