@@ -1,23 +1,24 @@
-"""Bannière « VOICI TON BUREAU + prénom » : postée par Estelle dans chaque bureau 📸, seule pour les nouveaux, avec /bureaux pour les anciens."""
+"""Message d'accueil dans chaque bureau 📸 : bannière avec prénom et photo, puis la vidéo d'Ayman (la dernière de REGARDE-ICI-DABORD).
+Posté tout seul pour les nouveaux, avec /bureaux pour les anciens. C'est PRIME qui parle ; Estelle prend le relais s'il n'a pas accès."""
 import asyncio, io, pathlib, re, unicodedata
 import discord
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import liens
 import messages
-import prime
 import rangs
 
 MANAGER_ID = 977960166945325106  # Lucie l'ajoute dans tous les bureaux : ce n'est pas le sien
 POLICE = str(pathlib.Path(__file__).parent / "polices" / "InterDisplay-BlackItalic.otf")
 CENTRE, LARGEUR, TAILLE = (802, 325), 850, 194  # place du prénom dans images/bureau.webp
 PHOTO, RAYON = (196, 312), 118  # place de la photo Discord
-NOM_IMAGE = "bureau_photo.webp"  # en changer fait remplacer les anciennes bannières par /bureaux
+NOM_IMAGE = "bureau_accueil.webp"  # en changer fait remplacer les anciens messages par /bureaux
 RELIEF = ((12, "#850a1f"), (10, "#b01830"), (7, "#d9374d"), (5, "#f58c98"), (2, "#ffc4ca"), (0, "#ffffff"))
-TITRE = "BIENVENUE DANS TON BUREAU"  # sert aussi à reconnaître le message déjà posté
-TEXTE = f"""## :prime_couronne: {TITRE}
-:prime_lien: Tu reçois **ton lien** ici
-:prime_micro: Une question ? **Écris-la ici**
-:prime_cloche: Regarde ce salon **tous les jours**"""
+TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Bienvenue chez PRIME Agency !**\n---\n"
+AVEC_VIDEO = ":prime_video: **J'ai enregistré cette vidéo pour toi.**\nRegarde-la en premier. Une question ? **Écris-moi ici.**"
+SANS_VIDEO = ":prime_micro: Une question ? **Écris-moi ici.**"
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
+ATTENTE = 3  # secondes : PRIME doit avoir vu le nouveau salon lui aussi
+parleur = None  # le bot PRIME, donné par main.py
 verrou = asyncio.Lock()
 
 def propre(texte):
@@ -90,11 +91,40 @@ async def proprietaire(salon):
     cle = lambda s: re.sub(r"[^a-z0-9_]", "", s.lower())
     return next((m for m in humains if cle(m.name) == cle(salon.name)), humains[0] if len(humains) == 1 else None)
 
-async def poster(salon):
-    """-> True si posté ou mis à jour, False si déjà bon ou si personne n'a ce bureau."""
+def chez_parleur(salon):
+    """Le même salon vu par PRIME s'il peut y écrire, sinon par Estelle."""
+    autre = parleur.get_channel(salon.id) if parleur else None
+    if autre:
+        p = autre.permissions_for(autre.guild.me)
+        if p.view_channel and p.send_messages and p.attach_files and p.read_message_history:
+            return autre
+    return salon
+
+def resume(m):
+    return str([c.to_dict() for c in m.components])
+
+async def accueils(salon):
+    """Nos messages d'accueil dans ce bureau, anciennes versions comprises."""
+    return [m async for m in salon.history(limit=200) if m.author.id == salon.guild.me.id and re.search(r"bureau(_\w+)?\.webp", resume(m))]
+
+async def ma_video(guild):
+    """La dernière vidéo de REGARDE-ICI-DABORD. -> (nom, contenu), ou l'adresse du salon si elle est trop lourde, ou None."""
+    salon = next((s for s in guild.text_channels if "regarde-ici" in unicodedata.normalize("NFKC", s.name).lower()), None)
+    if salon:
+        async for m in salon.history(limit=50):
+            for a in m.attachments:
+                if a.filename.lower().endswith(VIDEO_EXT):
+                    return ("video." + a.filename.rsplit(".", 1)[1].lower(), await a.read()) if a.size < guild.filesize_limit - 1_000_000 else salon.jump_url
+    return None
+
+async def poster(salon, video, prevenir=False):
+    """salon : vu par Estelle. -> True si posté ou mis à jour, False si déjà bon ou si personne n'a ce bureau."""
     async with verrou:
-        anciens = await prime.trouves(salon, salon.guild.me.id, TITRE)
-        if anciens and NOM_IMAGE in str([c.to_dict() for c in anciens[0].components]):
+        ici = chez_parleur(salon)
+        miens = await accueils(ici)
+        d_estelle = await accueils(salon) if ici is not salon else []
+        attendu = [NOM_IMAGE, video if isinstance(video, str) else "video." if video else ""]
+        if miens and not d_estelle and all(x in resume(miens[0]) for x in attendu):
             return False
         va = await proprietaire(salon)
         if not va:
@@ -104,17 +134,24 @@ async def poster(salon):
         except discord.HTTPException:  # photo introuvable : la bannière part sans
             photo = None
         image = await asyncio.to_thread(banniere, prenom(va.display_name, va.name), photo)
-        b = messages.Brouillon(salon, messages.ROUGE, (NOM_IMAGE, image), TEXTE)
-        if anciens:
-            await anciens[0].edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
-            return True
-        await salon.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions.none(), silent=True)
+        b = messages.Brouillon(ici, messages.ROUGE, (NOM_IMAGE, image), TEXTE.format(va=f"<@{va.id}>") + (AVEC_VIDEO if video else SANS_VIDEO))
+        if isinstance(video, str):
+            b.bouton, b.lien = "VOIR MA VIDÉO", video
+        else:
+            b.video = video
+        if miens:
+            await miens[0].edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await ici.send(view=b.message(), files=b.fichiers(), silent=not prevenir, allowed_mentions=discord.AllowedMentions(users=[va] if prevenir else False, everyone=False, roles=False))
+        for m in d_estelle:  # PRIME a repris le message : celui d'Estelle part
+            await m.delete()
         return True
 
 async def nouveau(salon):
     if est_bureau(salon):
         try:
-            await poster(salon)
+            await asyncio.sleep(ATTENTE)
+            await poster(salon, await ma_video(salon.guild), prevenir=True)
         except discord.HTTPException as ex:
             print("Bureau:", salon.name, repr(ex))
 
@@ -123,16 +160,23 @@ async def commande(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
     poses, passes, refus = 0, 0, []
+    try:
+        video = await ma_video(it.guild)
+    except discord.HTTPException as ex:
+        print("Vidéo d'accueil:", repr(ex))
+        video = None
     for salon in [s for s in it.guild.channels if est_bureau(s)]:
         try:
-            if await poster(salon):
+            if await poster(salon, video):
                 poses += 1
             else:
                 passes += 1
         except discord.HTTPException as ex:
             print("Bureau:", salon.name, repr(ex))
             refus.append(salon.mention)
-    bilan = f"✅ {poses} bannières posées ou mises à jour, {passes} passés (déjà fait, ou personne dedans)."
+    bilan = f"✅ {poses} bureaux mis à jour, {passes} passés (déjà fait, ou personne dedans)."
+    if not video:
+        bilan += "\n🎬 Pas de vidéo trouvée : poste-la dans REGARDE-ICI-DABORD, puis refais /bureaux."
     if refus:
         bilan += f"\n❌ {len(refus)} refusés : donne à Estelle « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».\n" + " ".join(refus[:40])
     await it.followup.send(bilan, ephemeral=True)

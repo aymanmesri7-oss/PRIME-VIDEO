@@ -11,29 +11,50 @@ assert b.prenom("Ayman", "arza57") == "AYMAN" and b.prenom("𝓐𝔂𝓶𝓪𝓷
 assert b.prenom("🔥", "le_goat") == "LE GOAT" and b.prenom("Jean-Baptiste Kouassi", "x") == "JEAN-BAPTISTE" and b.prenom("كريم", "🔥") == "CHAMPION"
 for n in ("AL", "WWWWWWWWWWWWWWWW"): assert b.banniere(n)[:4] == b"RIFF" and b.banniere(n, PIC.getvalue()) != b.banniere(n)
 
-def salon(nom, gens, sid=rangs.SERVEUR_ID):
-    s = MagicMock(spec=discord.TextChannel); s.name = nom; s.mention = "<#1>"; s.msgs = []
+b.ATTENTE = 0
+MOI, PRIME = 7, 50
+
+def monde(nom, gens, video=0, prime=True, sid=rangs.SERVEUR_ID):
+    """Le même bureau vu par Estelle et par PRIME. -> (bureau, messages postés)"""
+    msgs, vues = [], {}
     async def fetch(i): return next(m for m in gens if m.id == i)
-    s.guild = N(id=sid, me=N(id=7), emojis=[], channels=[s], get_member=lambda i: None, fetch_member=fetch)
-    s.overwrites = {discord.Object(m.id, type=discord.Member): 0 for m in gens} | {discord.Object(sid, type=discord.Role): 0}
     async def hist(limit):
-        for m in s.msgs: yield m
-    s.history = hist
-    async def send(view, **k): s.msgs.append(N(author=N(id=7), edit=AsyncMock(), components=[discord.components._component_factory(c) for c in view.to_components()]))
-    s.send = AsyncMock(side_effect=send)
-    return s
+        for m in list(msgs): yield m
+    for bot in (MOI, PRIME):
+        s = MagicMock(spec=discord.TextChannel); s.name = nom; s.id = 1; s.mention = "<#1>"; s.history = hist
+        s.permissions_for = lambda _, ok=(bot == MOI or prime): discord.Permissions.all() if ok else discord.Permissions.none()
+        s.guild = N(id=sid, me=N(id=bot), emojis=[], channels=[s], filesize_limit=10**7, get_member=lambda i: None, fetch_member=fetch)
+        s.overwrites = {discord.Object(m.id, type=discord.Member): 0 for m in gens} | {discord.Object(sid, type=discord.Role): 0}
+        async def send(view, files, bot=bot, **k):
+            m = N(author=N(id=bot), edit=AsyncMock(), k=k, noms=[f.filename for f in files], components=[discord.components._component_factory(c) for c in view.to_components()])
+            m.delete = AsyncMock(side_effect=lambda: msgs.remove(m)); msgs.append(m)
+        s.send = AsyncMock(side_effect=send); vues[bot] = s
+    async def regarde(limit):
+        yield N(attachments=[N(filename="Moi.MOV", size=video, read=AsyncMock(return_value=b"x"))] if video else [])
+    vues[MOI].guild.text_channels = [N(name="🚨・𝐑𝐄𝐆𝐀𝐑𝐃𝐄-𝐈𝐂𝐈-𝐃𝐀𝐁𝐎𝐑𝐃", history=regarde, jump_url="https://discord.com/channels/1/9")]
+    b.parleur = N(get_channel=lambda i: vues[PRIME])
+    return vues[MOI], msgs
 H = lambda i, n, bot=False: N(id=i, name=n, display_name=n, bot=bot, display_avatar=N(replace=lambda **k: N(read=AsyncMock(return_value=PIC.getvalue()))))
+boss, lucie, va = H(b.MANAGER_ID, "boss"), H(2, "lucie", True), H(3, "koffi.229")
+GENS = [boss, lucie, va, H(4, "invité")]
 
 async def test():
-    boss, lucie, va = H(b.MANAGER_ID, "boss"), H(2, "lucie", True), H(3, "koffi.229")
-    s = salon("📸-koffi229", [boss, lucie, va, H(4, "invité")])
+    s, msgs = monde("📸-koffi229", GENS, 500)
     assert (await b.proprietaire(s)) is va
-    await asyncio.gather(b.nouveau(s), b.nouveau(s)); s.send.assert_awaited_once()  # pas de doublon
-    for x in (salon("📸-prime", [boss, lucie]), salon("discussions", [va]), salon("📸-koffi229", [va], 1)):
-        await b.nouveau(x); x.send.assert_not_called()
+    await asyncio.gather(b.nouveau(s), b.nouveau(s)); m, = msgs  # pas de doublon
+    assert m.author.id == PRIME and "FÉLICITATIONS <@3>" in b.resume(m) and "enregistré cette vidéo pour toi" in b.resume(m)
+    assert m.noms == [b.NOM_IMAGE, "video.mov"] and m.k["allowed_mentions"].to_dict()["users"] == [3] and not m.k["silent"]
     it = MagicMock(guild=s.guild, response=AsyncMock(), followup=AsyncMock()); it.permissions.administrator = True
-    await b.commande(it); assert "0 bannières" in it.followup.send.call_args[0][0]
-    vrai, b.NOM_IMAGE = b.NOM_IMAGE, 'nouveau.webp'; assert await b.poster(s); s.msgs[0].edit.assert_awaited_once(); s.send.assert_awaited_once(); b.NOM_IMAGE = vrai  # ancienne bannière : remplacée, pas doublée
-    s.msgs.clear(); s.send = AsyncMock(side_effect=discord.HTTPException(MagicMock(status=403, reason=""), "x"))
-    await b.commande(it); assert "1 refusés" in it.followup.send.call_args[0][0]
+    await b.commande(it); assert "0 bureaux" in it.followup.send.call_args[0][0]
+    # vidéo trop lourde : un bouton à la place, l'ancien message est modifié sans doublon
+    assert await b.poster(s, "https://discord.com/channels/1/9"); m.edit.assert_awaited_once(); assert len(msgs) == 1 and "VOIR MA VIDÉO" in str(m.edit.call_args.kwargs["view"].to_components())
+    # PRIME sans accès : Estelle poste ; dès qu'il l'a, il reprend le message sans notifier
+    s, msgs = monde("📸-koffi229", GENS, prime=False); await b.nouveau(s); assert msgs[0].author.id == MOI and "vidéo" not in b.resume(msgs[0])
+    b.parleur.get_channel(1).permissions_for = lambda _: discord.Permissions.all()
+    assert await b.poster(s, None) and [m.author.id for m in msgs] == [PRIME] and msgs[0].k["silent"] and msgs[0].k["allowed_mentions"].users is False
+    assert await b.ma_video(monde("x", [], 10**7)[0].guild) == "https://discord.com/channels/1/9"
+    for args in (("📸-prime", [boss, lucie]), ("discussions", [va]), ("📸-koffi229", [va], 0, True, 1)):
+        s, msgs = monde(*args); await b.nouveau(s); assert not msgs
+    s, msgs = monde("📸-koffi229", GENS); b.parleur = None; s.send = AsyncMock(side_effect=discord.HTTPException(MagicMock(status=403, reason=""), "x"))
+    it.guild = s.guild; await b.commande(it); assert "1 refusés" in it.followup.send.call_args[0][0] and "Pas de vidéo" in it.followup.send.call_args[0][0]
 asyncio.run(test()); print("test ok")
