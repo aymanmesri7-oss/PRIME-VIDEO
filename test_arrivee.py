@@ -62,6 +62,9 @@ async def test():
     p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt and vus == [a.RECRUTEMENT_ID]
     assert len(rec.text_channels) == 2 and not w.add_roles.called
+    assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
+    it = N(user=w, channel=pl, guild=rec, permissions=perms(True), response=AsyncMock(), followup=AsyncMock()); pl.send.reset_mock()
+    await a.simuler(it); assert it.followup.send.call_args.kwargs["ephemeral"] and "BIENVENUE <@80>" in str(it.followup.send.call_args.kwargs["view"].to_components()); pl.send.assert_not_called()
 asyncio.run(test()); print("test ok")
 
 # Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint

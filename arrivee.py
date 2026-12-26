@@ -17,7 +17,9 @@ TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
 ---
 **1.** Dis-nous qui t'a invité : #qui-t-a-invité
 **2.** Regarde combien tu peux gagner : #grille-de-paie-va
-**3.** Passe ton entretien : #instagram"""
+**3.** Passe ton entretien : #instagram
+---
+:or_fleche: **Tout est expliqué dans cette vidéo :**"""
 verrou = asyncio.Lock()  # deux arrivées en même temps : un bureau chacun
 
 def bureau_de(guild, id_va):
@@ -98,6 +100,20 @@ async def accueillir(va, annoncer=True):
             await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans {place.mention}.")
     return True
 
+async def message_recrue(va, place):
+    image = await bureau.carte(va, bureau.RECRUE)
+    b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
+    b.video = ("bienvenue.mp4", (messages.IMAGES / "bienvenue.mp4").read_bytes())
+    return b
+
+async def simuler(it):
+    """/simuler_bienvenue : le message que verrait un nouveau, montré seulement à l'admin."""
+    if not await liens.admin(it):
+        return
+    await it.response.defer(ephemeral=True, thinking=True)
+    b = await message_recrue(it.user, it.channel)
+    await it.followup.send(view=b.message(), files=b.fichiers(), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
 async def bienvenue(va):
     """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée dans « bienvenue ». PRIME le voit arriver, Estelle écrit."""
     if va.bot:
@@ -106,8 +122,7 @@ async def bienvenue(va):
     if not guild or not (place := messages.trouver(guild, "bienvenue")):
         return print("Bienvenue: salon introuvable")
     try:
-        image = await bureau.carte(va, bureau.RECRUE)
-        b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
+        b = await message_recrue(va, place)
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
     except discord.HTTPException as ex:
         print("Bienvenue:", repr(ex))

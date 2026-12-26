@@ -134,6 +134,12 @@ bot = bureau.estelle = Bot()
 async def commande_bureaux(it: discord.Interaction):
     await bureau.commande(it)
 
+@bot.tree.command(name="simuler_bienvenue", description="Montre le message de bienvenue d'un nouveau (toi seul le vois)")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def simuler_bienvenue(it: discord.Interaction):
+    await arrivee.simuler(it)
+
 @bot.tree.command(name="installer_video", description="Poste le panneau vidéo dans ce salon")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
