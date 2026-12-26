@@ -143,21 +143,17 @@ def saison(numero, jour, subs, but, depart=None):
     ecrire(d, 600, 1339, texte, p, -1, centre=True)
     return sortir(im)
 
-def objectif(n, but):
+def objectif(n, but, hier, demain):
+    """n subs aujourd'hui sur but ; hier : ceux d'hier ; demain : l'objectif suivant si on s'arrête là."""
     im = Image.open(DOSSIER / "jour.webp").convert("RGB")
     d = ImageDraw.Draw(im)
     paliers = [but * k // 4 for k in (1, 2, 3, 4)]
     suivant = next((p for p in paliers if p > n), None)
     X = lambda v: 90 + 1070 * min(1, v / but)
-    if suivant:
-        reste = suivant - n
-        relief(im, 644, 116, "PLUS QUE", 80, 700, -4, 10, 2)
-        relief(im, 641, 234, f"{nombre(reste)} SUB{'S' * (reste > 1)}", 176, 1010, -7, 14, 2)
-        sous = f"AVANT LE PALIER {nombre(suivant)}" if suivant < but else "AVANT LE CADEAU"
-    else:
-        relief(im, 644, 116, "OBJECTIF", 80, 700, -4, 10, 2)
-        relief(im, 641, 234, "ATTEINT !", 176, 1010, -7, 14, 2)
-        sous = "BRAVO À TOUTE L'ÉQUIPE"
+    fini = n >= but
+    relief(im, 644, 116, "OBJECTIF", 80, 700, -4, 10, 2)
+    relief(im, 641, 234, "ATTEINT !" if fini else f"{nombre(but)} SUBS", 176, 1010, -7, 14, 2)
+    sous = f"{nombre(n)} SUBS AUJOURD'HUI" if fini else f"PLUS QUE {nombre(but - n)} AUJOURD'HUI" if n else "À FAIRE AUJOURD'HUI"
     ecrire(d, 644, 361, [(sous, BLANC)], police("InterDisplay-Black", 38), 1, centre=True)
     if n:
         barre(im, "jour_barre", 79, 512, X(n) - 79 + 26 * (n >= but))
@@ -166,7 +162,7 @@ def objectif(n, but):
         if v <= n and v < but:
             poser(im, "coche", x, 538)
         else:
-            nom = ("cadeau_grand" if v == suivant or n >= but else "cadeau") if v == but else "etoile" if v == suivant else None
+            nom = ("trophee_grand" if v == suivant or n >= but else "trophee") if v == but else "etoile" if v == suivant else None
             if nom:
                 poser(im, nom, x, 538)
             else:  # palier plus loin
@@ -182,6 +178,11 @@ def objectif(n, but):
         arrondi(im, (gauche, 398, gauche + l, 464), 22, BLANC)
         d.polygon([(x - 13, 463), (x + 13, 463), (x, 477)], fill=BLANC)
         ecrire(d, gauche + l / 2, 431, [(t, ROUGE)], p, -1, centre=True)
-    fin = [("À ", SOMBRE), (f"{nombre(but)} subs", ROUGE), (", on ouvre le cadeau !", SOMBRE)] if n < but else [("Le cadeau est ", SOMBRE), ("débloqué", ROUGE), (" !", SOMBRE)]
-    pilule(im, 644, 662, 72, "icone_cadeau", 44, fin, 32, 34)
+    if fini:
+        fin = [("Demain, on vise ", SOMBRE), (f"{nombre(demain)} subs", ROUGE), (" !", SOMBRE)]
+    elif hier:
+        fin = [("Hier : ", SOMBRE), (f"{nombre(hier)} sub{'s' * (hier > 1)}", ROUGE), (". Aujourd'hui, on fait plus !", SOMBRE)]
+    else:
+        fin = [("Premier palier : ", SOMBRE), (f"{nombre(paliers[0])} subs", ROUGE), (", on y va !", SOMBRE)]
+    pilule(im, 644, 662, 72, "icone_courbe", 44, fin, 32, 34)
     return sortir(im)

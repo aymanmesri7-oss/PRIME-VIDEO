@@ -1,19 +1,27 @@
 """Classement, total de la saison et objectif du jour : PRIME poste une image par salon et la change toute seule."""
-import asyncio, io, os
+import asyncio, os
 from datetime import datetime, time, timedelta
 import discord
 from discord.ext import tasks
 import bureau
+import messages
 import rangs
 import subs
 import tableaux
 
 SALONS = {"classement": 1573994663713706175, "saison": 1579500163590791228, "objectif": 1579223288205283483}
+TEXTES = {
+    "classement": "## :prime_trophee: QUI SERA LE NUMÉRO 1 ?\n**Fais des subs et prends sa place !**",
+    "saison": "## :prime_feu: ON GAGNE ENSEMBLE\n**Chaque sub compte. On va chercher l'objectif !**",
+    "objectif": "## :prime_eclair: ON LÂCHE RIEN\n**Tous ensemble, on explose l'objectif du jour !**",
+}
+OBJECTIFS = [100, 200, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000]  # subs par jour
 MOIS = "JANVIER FÉVRIER MARS AVRIL MAI JUIN JUILLET AOÛT SEPTEMBRE OCTOBRE NOVEMBRE DÉCEMBRE".split()
 lus, affiche = {}, {}  # {lien: (nombre de subs, fans)} ; {image: ce qu'elle montre}
 
-def but(nom, defaut):
-    return int(os.environ.get(nom, "").strip() or defaut)
+def viser(fait):
+    """L'objectif du jour, d'après les subs de la veille : 10 -> 100, 500 -> 1 000. Une moins bonne journée le fait redescendre."""
+    return next((o for o in OBJECTIFS if o > fait), OBJECTIFS[-1])
 
 async def dates(guild):
     """-> {nom d'utilisateur: dates de ses subs}, pour les membres et les VA de PRIME Link."""
@@ -53,12 +61,16 @@ async def montrer(prime, nom, etat, dessin):
     salon = prime.get_channel(SALONS[nom])
     if not salon:
         return print("Affichage: salon introuvable", nom)
-    fichier = discord.File(io.BytesIO(await dessin()), f"prime_{nom}.webp")
-    ancien = [m async for m in salon.history(limit=200) if m.author.id == prime.user.id and any(a.filename == fichier.filename for a in m.attachments)]
-    if ancien:
-        await ancien[0].edit(attachments=[fichier])
+    b = messages.Brouillon(salon, messages.ROUGE, (f"prime_{nom}.webp", await dessin()), TEXTES[nom])
+    siens = [m async for m in salon.history(limit=200) if m.author.id == prime.user.id and b.image[0] in str([a.filename for a in m.attachments] + [c.to_dict() for c in m.components])]
+    garde = next((m for m in siens if m.components), None)
+    if garde:
+        await garde.edit(view=b.message(), attachments=b.fichiers())
     else:
-        await salon.send(file=fichier, silent=True)
+        await salon.send(view=b.message(), files=b.fichiers(), silent=True)
+    for m in siens:  # les images d'avant, sans texte
+        if m is not garde:
+            await m.delete()
     affiche[nom] = etat
 
 async def actualiser(prime, guild, maintenant=None):
@@ -76,7 +88,7 @@ async def actualiser(prime, guild, maintenant=None):
         photos = [await photo(joueurs[q]) for q, _ in top]
         return await asyncio.to_thread(tableaux.classement, [(l[0], p, *l[1:]) for l, p in zip(lignes, photos)])
     # la saison : tout le monde ensemble
-    objectif = but("OBJECTIF_SAISON", 14000)
+    objectif = int(os.environ.get("OBJECTIF_SAISON", "").strip() or 14000)
     if periode:
         numero = (debut.replace(tzinfo=None) - subs.depart()) // subs.QUINZAINE + 1
         vue = numero, (maintenant.date() - debut.date()).days + 1, sum(n for _, n in ordre(equipe, debut, demain)), objectif
@@ -84,7 +96,9 @@ async def actualiser(prime, guild, maintenant=None):
         d = subs.depart()
         vue = 1, 0, (d.date() - maintenant.date()).days, objectif, f"{'1ER' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
     minuit = datetime.combine(maintenant.date(), time(), subs.PARIS)
-    jour = sum(n for _, n in ordre(equipe, minuit, demain)), but("OBJECTIF_JOUR", 1000)
+    veille = datetime.combine(maintenant.date() - timedelta(days=1), time(), subs.PARIS)
+    fait, hier_fait = (sum(n for _, n in ordre(equipe, *bornes)) for bornes in ((minuit, demain), (veille, minuit)))
+    jour = fait, viser(hier_fait), hier_fait, viser(fait)
     for nom, etat, dessin in (("classement", [(l, str(joueurs[q].display_avatar)) for l, (q, _) in zip(lignes, top)], classement),
                               ("saison", vue, lambda: asyncio.to_thread(tableaux.saison, *vue)),
                               ("objectif", jour, lambda: asyncio.to_thread(tableaux.objectif, *jour))):
