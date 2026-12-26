@@ -16,7 +16,7 @@ ARRIVEE = dict(fond="arrivee.webp", centre=(1044, 297), largeur=930, taille=232,
 NOM_IMAGE = "bureau_accueil.webp"  # en changer fait remplacer les anciens messages par /bureaux
 RELIEF = ((12, "#850a1f"), (10, "#b01830"), (7, "#d9374d"), (5, "#f58c98"), (2, "#ffc4ca"), (0, "#ffffff"))
 TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Bienvenue chez PRIME Agency !**\n---\n"
-AVEC_VIDEO = ":prime_video: **Regarde cette vidéo explicative.**\nJe t'y montre les étapes à suivre. Une question ? **Écris-moi ici.**"
+AVEC_VIDEO = ":prime_video: **Regarde cette vidéo explicative.**\nJe t'y montre les étapes à suivre.\nUne question\u00a0? **Écris-moi ici.**"
 EMPLACEMENT = "emplacement.mp4"  # vidéo de test d'Ayman (noire), à la place de la vraie tant qu'il n'y en a pas
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
 estelle = None  # donné par main.py : elle seule a le droit de lire les fichiers des autres
