@@ -68,8 +68,8 @@ async def test():
     g, vieux, bots = monde(); g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[]) for i, n in enumerate([*p.RECRUTEMENT, "instagram"])]
     e = N(user=N(id=MOI), get_guild=lambda i: g if i == p.arrivee.RECRUTEMENT_ID else None)
     await p.recrutement(e); await p.recrutement(e)  # rejoué : pas de doublon
-    assert [len(s.msgs) for s in g.channels] == [1, 1, 0] and not any(s.msgs[0].edit.called for s in g.channels[:2])
-    par = str(g.channels[1].msgs[0].components[0].to_dict()); assert "<#0>" in par and "prime_inviter" in par and "0,10 $" in par and "<#2>" in str(g.channels[0].msgs[0].components[0].to_dict())
+    assert [len(s.msgs) for s in g.channels] == [1, 0] and not any(s.msgs[0].edit.called for s in g.channels[:1])
+    par = str(g.channels[0].msgs[0].components[0].to_dict()); assert "prime_inviter" in par and "0,10 $" in par
     # envoi refusé : Estelle garde son message
     g, vieux, bots = monde(); grille = vieux(g.channels[0], messages.GRILLE)
     async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")

@@ -15,9 +15,8 @@ RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, jus
 TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
 **Content de te voir chez PRIME !**
 ---
-**1.** Dis-nous qui t'a invité : #qui-t-a-invité
-**2.** Regarde combien tu peux gagner : #grille-de-paie-va
-**3.** Passe ton entretien : #instagram
+**1.** Regarde combien tu peux gagner : #grille-de-paie-va
+**2.** Passe ton entretien : #instagram
 ---
 :or_fleche: **Tout est expliqué dans cette vidéo :**"""
 verrou = asyncio.Lock()  # deux arrivées en même temps : un bureau chacun

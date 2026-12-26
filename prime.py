@@ -12,7 +12,7 @@ SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Déc
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
-RECRUTEMENT = {"qui-t-a-invité": "Qui t'a invité (dorée)", "parrainage": "Parrainage (dorée)"}  # salons de PRIME | RECRUTEMENT, tenus par Estelle
+RECRUTEMENT = {"parrainage": "Parrainage (dorée)"}  # salons de PRIME | RECRUTEMENT, tenus par Estelle
 INVITATION = "https://discord.gg/RdkKa3yHB"
 
 class BoutonInviter(discord.ui.Button):
