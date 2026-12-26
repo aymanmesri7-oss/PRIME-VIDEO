@@ -46,7 +46,7 @@ async def noter(guild, va, parrain):
     salon = messages.trouver(guild, JOURNAL)
     if not salon:
         return await arrivee.alerter(guild, f"❌ Salon « {JOURNAL} » introuvable : {parrain.mention} a invité {va.mention}.")
-    b = messages.Brouillon(salon, messages.ROUGE, None, f"### :prime_cadeau: +0,10 $ POUR {parrain.mention}\n**{va.mention} a rejoint l'équipe grâce à toi !**\nS'il travaille et fait des subs, tu gagnes **1 $**.")
+    b = messages.Brouillon(salon, messages.ROUGE, None, f"### :prime_cadeau: {va.mention} a été invité par {parrain.mention}\n:prime_argent: {parrain.mention} gagne **0,10 $** !\nEt si {va.mention} travaille et fait des subs : **1 $** !")
     await salon.send(view=b.message(), allowed_mentions=discord.AllowedMentions(users=[parrain], everyone=False, roles=False))
 
 class ChoixParrain(discord.ui.UserSelect):

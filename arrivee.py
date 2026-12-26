@@ -9,7 +9,7 @@ import rangs
 
 PAR_CATEGORIE = 20
 CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bureau n'existe encore
-IMAGE = "arrivee.gif"
+IMAGE = "arrivee.webp"
 VIDEO = "emplacement.mp4"  # vidéo noire en attendant celle d'Ayman : « descends tout en bas, ton bureau est là »
 TEXTE = """## :prime_trophee: BIENVENUE {va}
 {invite}**On te souhaite la bienvenue chez PRIME INSTAGRAM !**
@@ -118,7 +118,7 @@ async def accueillir(va, annoncer=True):
 
 async def message_recrue(va, place):
     image = await bureau.carte(va, bureau.RECRUE)
-    b = messages.Brouillon(place, messages.OR, ("bienvenue.gif", image), TEXTE_RECRUE.format(va=va.mention))
+    b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
     b.video = ("bienvenue.mp4", (messages.IMAGES / "bienvenue.mp4").read_bytes())
     return b
 
