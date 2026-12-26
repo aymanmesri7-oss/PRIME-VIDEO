@@ -32,9 +32,15 @@ def code(adresse):
     m = re.search(r"onlyfans\.com/([^/?#\s]+)/(c\d+)", adresse or "", re.I)
     return f"{m[1]}/{m[2]}".lower() if m else None
 
-async def destination(deja):
-    """Le premier lien de suivi du stock que personne n'utilise : chaque VA a le sien, donc ses subs sont comptés."""
+async def destination(deja, colle=""):
+    """Le lien OnlyFans collé par l'admin, sinon le premier lien de suivi du stock que personne n'utilise : chaque VA a le sien, donc ses subs sont comptés."""
     import subs
+    if colle.strip():
+        if not (c := code(colle)):
+            raise Erreur("Ce lien OnlyFans n'est pas bon. Il doit ressembler à `https://onlyfans.com/stellaaprivate/c3`.")
+        if prises := [l for l in deja if code(l.get("destination")) == c]:
+            raise Erreur(f"Ce lien OnlyFans est déjà celui de **{discord.utils.escape_markdown(prises[0]['name'] or prises[0]['alias'])}**. Il en faut un par VA, sinon leurs subs se mélangent.")
+        return f"https://onlyfans.com/{c}"
     if not subs.cle():
         return DESTINATION
     try:
@@ -44,7 +50,7 @@ async def destination(deja):
     pris = {code(l.get("destination")) for l in deja}
     libres = [l for l in suivis if STOCK.fullmatch((l.get("name") or "").strip()) and l["adresse"] and code(l["adresse"]) not in pris]
     if not libres:
-        raise Erreur("Plus de lien de suivi libre. Dans Infloww : **Growth**, **Tracking Links**, **Create link**, et nomme-les `va1`, `va2`, `va3`... (un nouveau lien met environ une heure à arriver ici).")
+        raise Erreur("Il manque son lien OnlyFans. Dans Infloww : **Growth**, **Tracking Links**, **Create link**, copie le lien, puis recommence et colle-le dans la 2e case.")
     return min(libres, key=lambda l: int(re.search(r"\d+", l["name"])[0]))["adresse"]
 
 async def tous():
@@ -56,7 +62,7 @@ async def tous():
         raise Erreur(f"PRIME Link a répondu une erreur {statut}.")
     return data["links"]
 
-async def creer_lien(saisie):
+async def creer_lien(saisie, colle=""):
     """-> (lien, nouveau)"""
     pseudo = saisie.strip().removeprefix("@").strip()
     if not pseudo:
@@ -75,7 +81,7 @@ async def creer_lien(saisie):
             for lien in data["links"]:
                 if (lien["name"] or "").lower() == pseudo.lower():
                     return lien, False
-            statut, lien = await api(s, "POST", {"from": MODELE, "alias": alias_suivant(data["links"]), "name": pseudo, "destination": await destination(data["links"])})
+            statut, lien = await api(s, "POST", {"from": MODELE, "alias": alias_suivant(data["links"]), "name": pseudo, "destination": await destination(data["links"], colle)})
             if statut != 201:
                 raise Erreur(lien.get("error") or f"PRIME Link a répondu une erreur {statut}.")
             import subs
@@ -85,9 +91,9 @@ async def creer_lien(saisie):
         print("PRIME Link:", repr(ex))
         raise Erreur("PRIME Link ne répond pas. Réessaie dans une minute.")
 
-async def reponse(saisie):
+async def reponse(saisie, colle=""):
     try:
-        lien, nouveau = await creer_lien(saisie)
+        lien, nouveau = await creer_lien(saisie, colle)
     except Erreur as ex:
         return f"❌ {ex}"
     nom = discord.utils.escape_markdown(lien["name"] or lien["alias"])
@@ -112,12 +118,13 @@ def qui(guild, saisie):
 
 class Formulaire(discord.ui.Modal, title="Créer un lien"):
     pseudo = discord.ui.TextInput(label="Colle le pseudo du VA", max_length=33)
+    onlyfans = discord.ui.TextInput(label="Colle son lien OnlyFans (créé dans Infloww)", placeholder="https://onlyfans.com/stellaaprivate/c3", required=False, max_length=200)
 
     async def on_submit(self, it: discord.Interaction):
         if await admin(it):
             await it.response.defer(thinking=True)
             va = qui(it.guild, self.pseudo.value)
-            texte = await reponse(va.name if va else self.pseudo.value)
+            texte = await reponse(va.name if va else self.pseudo.value, self.onlyfans.value)
             if not texte.startswith("❌"):  # le lien porte le nom d'utilisateur Discord : c'est lui qui relie les subs au VA
                 texte += f"\n✅ Relié à {va.mention}" if va else "\n⚠️ Personne avec ce nom ici : il ne pourra pas voir ses subs. Mets son nom d'utilisateur Discord."
             await it.followup.send(texte, allowed_mentions=discord.AllowedMentions.none())

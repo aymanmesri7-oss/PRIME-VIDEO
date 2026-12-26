@@ -60,7 +60,9 @@ async def test():
     # créer-un-lien : chaque VA prend un lien de suivi du stock, le plus petit numéro d'abord, jamais le même
     os.environ["PRIME_LINK_KEY"] = "x"; a, b, c = [await s.liens.reponse(n) for n in ("Lucas", "marie", "@lucas")]
     assert [l["destination"] for l in PRIME[1:]] == ["https://onlyfans.com/Javi/c502", "https://onlyfans.com/Javi/c510"] and "déjà" in c
-    assert "Plus de lien" in await s.liens.reponse("paul") and len(PRIME) == 3
+    assert "Il manque son lien" in await s.liens.reponse("paul") and len(PRIME) == 3
+    p = await s.liens.reponse("paul", " onlyfans.com/Javi/c77?x=1 "); assert "paul" in p and PRIME[-1]["destination"] == "https://onlyfans.com/javi/c77"
+    assert "déjà celui de **paul**" in await s.liens.reponse("zoe", "https://onlyfans.com/javi/c77") and "pas bon" in await s.liens.reponse("zoe", "https://onlyfans.com/javi") and len(PRIME) == 4
     FANS_AVANT = appels.count("linkfans"); assert await s.compter("lucas", None) == [] and appels.count("linkfans") == FANS_AVANT + 1  # relié par PRIME Link
     assert await s.compter("koffi229", None) and await s.compter("arza57", None) is None
     i = clic("boss"); await s.etat(i); t = i.followup.send.call_args.args[0]; assert "VA : **0**" in t and "`lucas`" in t and "`marie`" in t
