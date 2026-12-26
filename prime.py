@@ -10,6 +10,8 @@ import rangs
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
 SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami"}
 
+PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
+
 INVITATION = "https://discord.gg/RdkKa3yHB"
 
 class BoutonInviter(discord.ui.Button):
@@ -37,6 +39,10 @@ class Prime(discord.Client):
         await self.estelle.wait_until_ready()
         if guild := self.get_guild(rangs.SERVEUR_ID):
             print("PRIME:", await installer(self, guild))
+        try:
+            print("Présentation:", await reprendre(self, *PRESENTATION))
+        except Exception as ex:  # rien n'est perdu : le message d'Estelle reste
+            print("Présentation:", repr(ex))
 
     async def on_member_join(self, va):
         await arrivee.accueillir(va)
@@ -78,6 +84,47 @@ async def poster(salon, modele, ancien=None):
         await salon.send(view=vue, files=b.fichiers(), allowed_mentions=personne, silent=True)
     elif contenu([c.to_dict() for c in ancien.components]) != contenu(vue.to_components()):
         await ancien.edit(view=vue, attachments=b.fichiers(), allowed_mentions=personne)
+
+def copie(salon, message, fichiers):
+    """Le même message, réécrit pour un autre bot : chaque bot doit utiliser ses propres emojis. fichiers : {nom: contenu}"""
+    cadre = message.components[0].to_dict()
+    textes, bouton, medias = [], None, []
+    for c in cadre["components"]:
+        if c["type"] == 10:
+            textes.append(re.sub(r"<a?(:\w+:)\d+>", r"\1", c["content"]))
+        elif c["type"] == 1:
+            bouton = c["components"][0]
+        elif c["type"] == 12:
+            medias += [nom_fichier(i) for i in c["items"]]
+    b = messages.Brouillon(salon, cadre.get("accent_color"), None, "\n---\n".join(textes))
+    image = [n for n in medias if not n.endswith((".mp4", ".mov", ".webm"))]
+    video = [n for n in medias if n not in image]
+    b.image = (image[0], fichiers[image[0]]) if image else None
+    b.video = (video[0], fichiers[video[0]]) if video else None
+    if bouton:
+        b.bouton, b.lien = bouton["label"], bouton["url"]
+    return b
+
+def nom_fichier(item):
+    return item["media"]["url"].split("?")[0].rsplit("/", 1)[-1]
+
+async def reprendre(prime, salon_id, marque):
+    """PRIME renvoie à l'identique le message d'Estelle, puis elle efface le sien. Sans effet s'il est déjà repris."""
+    async with verrou:
+        chez_estelle, salon = prime.estelle.get_channel(salon_id), prime.get_channel(salon_id)
+        if not chez_estelle or not salon:
+            return "salon introuvable"
+        siens = await trouves(chez_estelle, prime.estelle.user.id, marque)
+        if not siens:
+            return "rien à reprendre"
+        if not await trouves(salon, prime.user.id, marque):
+            medias = [i for c in siens[0].components[0].to_dict()["components"] if c["type"] == 12 for i in c["items"]]
+            fichiers = {nom_fichier(i): await prime.http.get_from_cdn(i["media"]["url"]) for i in medias}
+            b = copie(salon, siens[0], fichiers)
+            await salon.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions.none(), silent=True)
+        for m in siens:
+            await m.delete()
+        return "✅ repris par PRIME"
 
 async def secours(estelle):
     """PRIME n'est pas allumé : Estelle poste « inviter-un-ami » en attendant, une seule fois."""

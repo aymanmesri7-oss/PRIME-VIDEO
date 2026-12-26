@@ -48,6 +48,22 @@ async def test():
     g, vieux, bots = monde(); e = N(wait_until_ready=AsyncMock(), get_guild=lambda i: g)
     await p.secours(e); await p.secours(e)
     ami = g.channels[3]; assert len(ami.msgs) == 1 and "discord.gg/RdkKa3yHB" in str(ami.msgs[0].components[0].to_dict())
+    # PRIME reprend la présentation à l'identique, avec ses emojis à lui
+    g, vieux, bots = monde(); s = g.channels[0]; ex = "Bienvenue chez PRIME"; coul, ban, txt = messages.MODELES[ex]
+    messages.EMOJIS[ESTELLE]["or_diamant"], messages.EMOJIS[MOI]["or_diamant"] = "<a:or_diamant:111>", "<a:or_diamant:222>"
+    d = messages.Brouillon(N(guild=N(emojis=[], me=N(id=ESTELLE), channels=[])), coul, (ban, b"i"), txt.replace(":prime_", ":or_") + " modifié"); d.video = ("bienvenue.mp4", b"v"); d.bouton, d.lien = "Passer mon entretien", "https://discord.com/channels/1/2"
+    cad = d.cadre().to_component_dict()
+    for c in cad["components"]:
+        for i in c.get("items", []): i["media"]["url"] = "https://cdn.discordapp.com/attachments/1/2/" + i["media"]["url"][13:] + "?ex=1&hm=2"
+    e = N(author=N(id=ESTELLE), components=[discord.components._component_factory(cad)]); e.delete = AsyncMock(side_effect=lambda: s.msgs.remove(e)); s.msgs.append(e)
+    bots.get_channel = bots.estelle.get_channel = lambda i: s; bots.http = N(get_from_cdn=AsyncMock(return_value=b"x")); envoi = s.send
+    async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")
+    s.send = refus
+    try: await p.reprendre(bots, *p.PRESENTATION); assert 0
+    except discord.HTTPException: assert s.msgs == [e]  # refusé : celui d'Estelle reste
+    s.send = envoi; assert "✅" in await p.reprendre(bots, *p.PRESENTATION); n, = s.msgs; assert n.author.id == MOI
+    recu = p.contenu([n.components[0].to_dict()]); assert recu == [x.replace(":111>", ":222>") for x in p.contenu([cad])] and "modifié" in str(recu) and ":222>" in str(recu)
+    assert "rien" in await p.reprendre(bots, *p.PRESENTATION) and s.msgs == [n]  # rejoué : rien ne bouge
     # envoi refusé : Estelle garde son message
     g, vieux, bots = monde(); grille = vieux(g.channels[0], messages.GRILLE)
     async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")
