@@ -20,6 +20,10 @@ for n in (0, 1, 499, 500, 742, 1499, 1500, 25000):  # tous les paliers, avec et 
 ROLES = {s.rangs.RANGS[9][1]: "🥇・OR I | 400 subs", s.rangs.RANGS[12][1]: "🥈・ARGENT I | 100 subs", s.rangs.RANGS[13][1]: "BRONZE III | 50 subs"}
 g = N(get_role=lambda i: ROLES.get(i) and N(name=ROLES[i])); assert [s.rang(g, n) for n in (49, 50, 120, 400)] == [None, "rang_bronze_3", "rang_argent_1", "rang_or_1"]
 
+garde = {k: os.environ.pop(k) for k in ("INFLOWW_KEY", "INFLOWW_OID")}
+assert s.cle() == s.oid() == ""
+os.environ["INFLOWW_TOKEN"] = "= st_ifw_12345678901234569abc "; assert s.cle() == "st_ifw_12345678901234569abc" and s.oid() == "1234567890123456"
+del os.environ["INFLOWW_TOKEN"]; os.environ.update(garde)
 appels, modeles = [], [{"id": "9", "userName": "javi"}]
 debut = s.saison()[0].astimezone(timezone.utc); ms = lambda d: str(int(d.timestamp() * 1000))
 FANS = [{"fanId": f"f{i}", "subscribedTime": ms(debut + timedelta(minutes=i))} for i in range(120)]

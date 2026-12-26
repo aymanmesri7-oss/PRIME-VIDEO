@@ -21,7 +21,12 @@ class Erreur(Exception):
     """Message à montrer à un admin."""
 
 def cle():
-    return os.environ.get("INFLOWW_KEY", "").strip()
+    return (os.environ.get("INFLOWW_KEY") or os.environ.get("INFLOWW_TOKEN") or "").strip().lstrip("=").strip()
+
+def oid():
+    """L'Agency OID : la variable, sinon les 16 chiffres au début de la clé (st_ifw_<oid>...)."""
+    trouve = re.match(r"st_ifw_(\d{16})", cle())
+    return os.environ.get("INFLOWW_OID", "").strip() or (trouve[1] if trouve else "")
 
 def prix(n):
     return next(c for seuil, c in PALIERS if n >= seuil)
@@ -57,7 +62,7 @@ async def lire(session, chemin, **params):
     while True:
         async with session.get(f"{URL}/{chemin}", params={**params, "limit": 100, **({"cursor": cursor} if cursor else {})}) as r:
             if r.status == 401:
-                raise Erreur("Clé Infloww refusée. Vérifie INFLOWW_KEY et INFLOWW_OID sur Railway.")
+                raise Erreur("Clé Infloww refusée. Vérifie INFLOWW_TOKEN sur Railway, et ajoute INFLOWW_OID (ton « Agency OID »).")
             if r.status == 403:
                 raise Erreur("Infloww bloque le bot : mets la clé en « Unrestricted » et coche les deux cases « Tracking links ».")
             if r.status == 429:
@@ -76,9 +81,9 @@ async def lire(session, chemin, **params):
         cursor = suivant
 
 def ouvrir():
-    if not cle() or not os.environ.get("INFLOWW_OID", "").strip():
-        raise Erreur("Il manque INFLOWW_KEY ou INFLOWW_OID sur Railway.")
-    return aiohttp.ClientSession(headers={"Authorization": cle(), "x-oid": os.environ["INFLOWW_OID"].strip()}, timeout=aiohttp.ClientTimeout(total=60))
+    if not cle() or not oid():
+        raise Erreur("Il manque INFLOWW_TOKEN ou INFLOWW_OID sur Railway.")
+    return aiohttp.ClientSession(headers={"Authorization": cle(), "x-oid": oid()}, timeout=aiohttp.ClientTimeout(total=60))
 
 async def garder(nom, lecture):
     """Réponse de moins de 10 minutes : on ne redemande pas à Infloww."""
