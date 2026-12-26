@@ -55,9 +55,11 @@ async def test():
     # vidéo trop lourde : un bouton à la place, l'ancien message est modifié sans doublon
     assert await b.poster(s, "https://discord.com/channels/1/9"); m.edit.assert_awaited_once(); assert len(msgs) == 1 and "VOIR MA VIDÉO" in str(m.edit.call_args.kwargs["view"].to_components())
     # PRIME sans accès : Estelle poste ; dès qu'il l'a, il reprend le message sans notifier
-    s, msgs = monde("📸-koffi229", GENS, prime=False); await poster(s); assert msgs[0].author.id == MOI and "vidéo" not in b.resume(msgs[0])
+    s, msgs = monde("📸-koffi229", GENS, prime=False); await poster(s); assert msgs[0].author.id == MOI and msgs[0].noms == [b.NOM_IMAGE, b.EMPLACEMENT] and "vidéo explicative" in b.resume(msgs[0])
     b.parleur.get_channel(1).permissions_for = lambda _: discord.Permissions.all()
     assert await b.poster(s, None) and [m.author.id for m in msgs] == [PRIME] and msgs[0].k["silent"] and msgs[0].k["allowed_mentions"].users is False
+    assert not await b.poster(s, None) and await b.poster(s, ("video.mp4", b"x"))  # la vraie vidéo remplace l'emplacement
+    assert [f.filename for f in msgs[0].edit.call_args.kwargs["attachments"]] == [b.NOM_IMAGE, "video.mp4"]
     assert await b.ma_video(monde("x", [], 10**7)[0].guild) == "https://discord.com/channels/1/9"
     for args in (("📸-prime", [boss, lucie]), ("discussions", [va]), ("📸-koffi229", [va], 0, True, 1)):
         s, msgs = monde(*args); await poster(s); assert not msgs

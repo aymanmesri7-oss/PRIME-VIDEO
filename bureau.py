@@ -17,7 +17,7 @@ NOM_IMAGE = "bureau_accueil.webp"  # en changer fait remplacer les anciens messa
 RELIEF = ((12, "#850a1f"), (10, "#b01830"), (7, "#d9374d"), (5, "#f58c98"), (2, "#ffc4ca"), (0, "#ffffff"))
 TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Bienvenue chez PRIME Agency !**\n---\n"
 AVEC_VIDEO = ":prime_video: **Regarde cette vidéo explicative.**\nJe t'y montre les étapes à suivre. Une question ? **Écris-moi ici.**"
-SANS_VIDEO = ":prime_micro: Une question ? **Écris-moi ici.**"
+EMPLACEMENT = "emplacement.webp"  # image à la place de la vidéo tant qu'il n'y en a pas
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
 estelle = None  # donné par main.py : elle seule a le droit de lire les fichiers des autres
 parleur = None  # le bot PRIME, donné par main.py
@@ -153,18 +153,18 @@ async def poster(salon, video, prevenir=False):
             d_estelle = await accueils(salon) if ici is not salon else []
         except discord.HTTPException:  # Estelle ne voit pas ce bureau : elle n'y a rien écrit
             d_estelle = []
-        attendu = [NOM_IMAGE, video if isinstance(video, str) else "video." if video else ""]
+        attendu = [NOM_IMAGE, video if isinstance(video, str) else "video." if video else EMPLACEMENT]
         if miens and not d_estelle and all(x in resume(miens[0]) for x in attendu):
             return False
         va = await proprietaire(salon)
         if not va:
             return False
         image = await carte(va, BUREAU)
-        b = messages.Brouillon(ici, messages.ROUGE, (NOM_IMAGE, image), TEXTE.format(va=f"<@{va.id}>") + (AVEC_VIDEO if video else SANS_VIDEO))
+        b = messages.Brouillon(ici, messages.ROUGE, (NOM_IMAGE, image), TEXTE.format(va=f"<@{va.id}>") + AVEC_VIDEO)
         if isinstance(video, str):
             b.bouton, b.lien = "VOIR MA VIDÉO", video
         else:
-            b.video = video
+            b.video = video or (EMPLACEMENT, (messages.IMAGES / EMPLACEMENT).read_bytes())
         if miens:
             await miens[0].edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
         else:
