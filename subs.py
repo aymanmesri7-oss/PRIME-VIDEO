@@ -11,7 +11,7 @@ import rangs
 
 URL = os.environ.get("INFLOWW_URL", "https://openapi.infloww.com/v1").rstrip("/")
 PARIS = ZoneInfo("Europe/Paris")
-DEPUIS = datetime(2026, 11, 1, tzinfo=timezone.utc)  # liens de suivi créés avant : ignorés
+DEPUIS = datetime(2026, 6, 1, tzinfo=timezone.utc)  # liens de suivi créés avant : ignorés
 QUINZAINE = timedelta(days=14)
 FRAICHEUR = 600  # secondes : 30 VA qui cliquent en même temps ne relancent pas 30 lectures
 PALIERS = [(1500, 100), (1000, 90), (800, 80), (700, 70), (500, 60), (0, 50)]  # (à partir de, centimes par sub), comme la grille de paie
@@ -105,7 +105,8 @@ async def liens_suivi():
                 while debut < fin:  # 31 jours au plus par demande
                     borne = min(debut + timedelta(days=30), fin)
                     for l in await lire(s, "links", creatorId=modele["id"], linkType="TRACKING", startTime=int(debut.timestamp() * 1000), endTime=int(borne.timestamp() * 1000)):
-                        trouves[str(l["id"])] = {**l, "creatorId": modele["id"]}
+                        c, pseudo = str(l.get("code") or "").lower().lstrip("c"), modele.get("userName")
+                        trouves[str(l["id"])] = {**l, "creatorId": modele["id"], "adresse": f"https://onlyfans.com/{pseudo}/c{c}" if c and pseudo else None}
                     debut = borne
             return modeles, list(trouves.values())
     return await garder("liens", lecture)
@@ -113,9 +114,21 @@ async def liens_suivi():
 def nom(lien):
     return (lien.get("name") or "").strip().removeprefix("@").lower()
 
+async def relies(suivi):
+    """-> {id du lien de suivi: nom d'utilisateur du VA}, d'après PRIME Link, sinon d'après le nom du lien de suivi."""
+    lien_prime = {}
+    if os.environ.get("PRIME_LINK_KEY", "").strip():
+        try:
+            lien_prime = {liens.code(l.get("destination")): (l.get("name") or "").strip().removeprefix("@").lower() for l in await garder("prime", liens.tous)}
+        except liens.Erreur as ex:
+            raise Erreur(str(ex))
+    return {str(l["id"]): (l["adresse"] and lien_prime.get(liens.code(l["adresse"]))) or nom(l) for l in suivi}
+
 async def compter(pseudo, periode):
     """-> dates des subs du VA sur la période (tous si None), ou None s'il n'a pas de lien."""
-    siens = [l for l in (await liens_suivi())[1] if nom(l) == pseudo.lower()]
+    suivi = (await liens_suivi())[1]
+    a_qui = await relies(suivi)
+    siens = [l for l in suivi if a_qui[str(l["id"])] == pseudo.lower()]
     if not siens:
         return None
     async def lecture():
@@ -163,7 +176,7 @@ async def etat(it):
     memoire.clear()
     try:
         modeles, suivi = await liens_suivi()
-        periode = saison()
+        periode, a_qui = saison(), await relies(suivi)
     except Erreur as ex:
         return await it.followup.send(f"❌ {ex}", ephemeral=True)
     if not modeles:
@@ -171,8 +184,11 @@ async def etat(it):
     membres = {m.name.lower() for m in it.guild.members}
     lignes = [f"✅ La clé marche. Compte connecté : **{', '.join(m.get('userName') or m.get('name') or '?' for m in modeles)}**",
               f"📅 Quinzaine : du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}" if periode else "📅 Pas encore de date de saison : je compte tous les subs."]
-    for l in sorted(suivi, key=lambda l: -(l.get("subCount") or 0))[:40]:
-        lignes.append(f"{'✅' if nom(l) in membres else '⚠️'} `{l.get('name')}` : {l.get('subCount') or 0} subs" + ("" if nom(l) in membres else " (aucun membre avec ce nom d'utilisateur)"))
+    stock = [l for l in suivi if liens.STOCK.fullmatch(a_qui[str(l["id"])])]
+    lignes.append(f"🔗 Liens de suivi libres pour les prochains VA : **{len(stock)}**")
+    for l in sorted((l for l in suivi if l not in stock), key=lambda l: -(l.get("subCount") or 0))[:40]:
+        qui = a_qui[str(l["id"])]
+        lignes.append(f"{'✅' if qui in membres else '⚠️'} `{qui}` : {l.get('subCount') or 0} subs" + ("" if qui in membres else " (aucun membre avec ce nom d'utilisateur)"))
     if not suivi:
         lignes.append("❌ Aucun lien de suivi trouvé.")
     await it.followup.send("\n".join(lignes)[:1990], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())

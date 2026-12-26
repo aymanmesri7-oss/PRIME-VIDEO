@@ -8,6 +8,7 @@ MODELE = os.environ.get("MODELE", "stella1")  # alias de la page à dupliquer (l
 DESTINATION = os.environ.get("DESTINATION", "https://onlyfans.com/stellaaprivate/c1")
 SALON = "créer-un-lien"
 PREFIXE = MODELE.rstrip("0123456789")
+STOCK = re.compile(r"va[ _-]?\d+", re.I)  # liens de suivi préparés dans Infloww : va1, va2, va3...
 verrou = asyncio.Lock()  # un lien à la fois : deux clics en même temps ne prennent pas le même numéro
 
 class Erreur(Exception):
@@ -25,6 +26,35 @@ async def api(session, methode, corps=None):
         except ValueError:
             data = None
         return r.status, data if isinstance(data, dict) else {}
+
+def code(adresse):
+    """« https://onlyfans.com/stellaaprivate/c12 » -> « stellaaprivate/c12 » : le lien de suivi OnlyFans derrière un lien PRIME Link."""
+    m = re.search(r"onlyfans\.com/([^/?#\s]+)/(c\d+)", adresse or "", re.I)
+    return f"{m[1]}/{m[2]}".lower() if m else None
+
+async def destination(deja):
+    """Le premier lien de suivi du stock que personne n'utilise : chaque VA a le sien, donc ses subs sont comptés."""
+    import subs
+    if not subs.cle():
+        return DESTINATION
+    try:
+        suivis = (await subs.liens_suivi())[1]
+    except subs.Erreur as ex:
+        raise Erreur(str(ex))
+    pris = {code(l.get("destination")) for l in deja}
+    libres = [l for l in suivis if STOCK.fullmatch((l.get("name") or "").strip()) and l["adresse"] and code(l["adresse"]) not in pris]
+    if not libres:
+        raise Erreur("Plus de lien de suivi libre. Dans Infloww : **Growth**, **Tracking Links**, **Create link**, et nomme-les `va1`, `va2`, `va3`... (un nouveau lien met environ une heure à arriver ici).")
+    return min(libres, key=lambda l: int(re.search(r"\d+", l["name"])[0]))["adresse"]
+
+async def tous():
+    """Tous les liens PRIME Link."""
+    entetes = {"Authorization": f"Bearer {os.environ.get('PRIME_LINK_KEY', '').strip()}", "User-Agent": "PRIME-VIDEO-bot"}
+    async with aiohttp.ClientSession(headers=entetes, timeout=aiohttp.ClientTimeout(total=20)) as s:
+        statut, data = await api(s, "GET")
+    if statut != 200 or "links" not in data:
+        raise Erreur(f"PRIME Link a répondu une erreur {statut}.")
+    return data["links"]
 
 async def creer_lien(saisie):
     """-> (lien, nouveau)"""
@@ -45,9 +75,11 @@ async def creer_lien(saisie):
             for lien in data["links"]:
                 if (lien["name"] or "").lower() == pseudo.lower():
                     return lien, False
-            statut, lien = await api(s, "POST", {"from": MODELE, "alias": alias_suivant(data["links"]), "name": pseudo, "destination": DESTINATION})
+            statut, lien = await api(s, "POST", {"from": MODELE, "alias": alias_suivant(data["links"]), "name": pseudo, "destination": await destination(data["links"])})
             if statut != 201:
                 raise Erreur(lien.get("error") or f"PRIME Link a répondu une erreur {statut}.")
+            import subs
+            subs.memoire.pop("prime", None)  # le VA peut voir ses subs tout de suite
             return lien, True
     except (aiohttp.ClientError, asyncio.TimeoutError) as ex:
         print("PRIME Link:", repr(ex))
@@ -59,7 +91,7 @@ async def reponse(saisie):
     except Erreur as ex:
         return f"❌ {ex}"
     nom = discord.utils.escape_markdown(lien["name"] or lien["alias"])
-    return f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.")
+    return f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.") + ("\n❌ Il mène encore au lien commun : ses subs ne sont pas comptés. Supprime-le dans PRIME Link, puis recrée-le ici." if not nouveau and os.environ.get("INFLOWW_TOKEN") and code(lien.get("destination")) == code(DESTINATION) else "")
 
 async def admin(it):
     if it.permissions.administrator:
