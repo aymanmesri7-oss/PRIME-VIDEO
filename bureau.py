@@ -13,6 +13,8 @@ POLICE = str(pathlib.Path(__file__).parent / "polices" / "InterDisplay-BlackItal
 # place du prénom (centre, largeur max, taille, angle) et de la photo (centre, rayon) sur chaque fond
 BUREAU = dict(fond="bureau.webp", centre=(802, 325), largeur=850, taille=194, angle=3, photo=(196, 312), rayon=118)
 ARRIVEE = dict(fond="arrivee.webp", centre=(1044, 297), largeur=930, taille=232, angle=2, photo=(281, 291), rayon=144, dessus=("coche.png", (328, 306)))
+RECRUE = dict(fond="recrue.webp", centre=(835, 288), largeur=880, taille=232, angle=2, photo=(186, 296), rayon=128, cadre=("#ffd257", "#070504"),
+              relief=((15, "#5a3000"), (12, "#a86400"), (9, "#d98a00"), (6, "#ffc226"), (3, "#ffe08a"), (0, "#ffffff")))
 NOM_IMAGE = "bureau_accueil.webp"  # en changer fait remplacer les anciens messages par /bureaux
 RELIEF = ((12, "#850a1f"), (10, "#b01830"), (7, "#d9374d"), (5, "#f58c98"), (2, "#ffc4ca"), (0, "#ffffff"))
 TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Bienvenue chez PRIME Agency !**\n---\n"
@@ -34,8 +36,8 @@ def prenom(affiche, pseudo):
     premier = nom.split()[0]
     return premier[:16] if len(nom) > 12 and len(premier) > 2 else nom[:16].strip()
 
-def ronde(photo, rayon):
-    """-> photo en rond avec un cadre blanc et un fin cercle rouge."""
+def ronde(photo, rayon, cadre="#ffffff", bord="#e0142f"):
+    """-> photo en rond avec un cadre et un fin cercle autour."""
     k, cote = 3, 2 * rayon  # dessiné 3 fois plus grand puis réduit : bords lisses
     img = Image.open(io.BytesIO(photo)).convert("RGBA").resize((cote * k, cote * k), Image.Resampling.LANCZOS)
     fond = Image.new("RGBA", img.size, "#8f0a20")  # sous les photos transparentes
@@ -43,8 +45,8 @@ def ronde(photo, rayon):
     total = cote + 32
     rond = Image.new("RGBA", (total * k, total * k))
     d = ImageDraw.Draw(rond)
-    d.ellipse((0, 0, total * k - 1, total * k - 1), fill="#e0142f")
-    d.ellipse((6 * k, 6 * k, (total - 6) * k, (total - 6) * k), fill="#ffffff")
+    d.ellipse((0, 0, total * k - 1, total * k - 1), fill=bord)
+    d.ellipse((6 * k, 6 * k, (total - 6) * k, (total - 6) * k), fill=cadre)
     masque = Image.new("L", img.size)
     ImageDraw.Draw(masque).ellipse((0, 0, cote * k - 1, cote * k - 1), fill=255)
     rond.paste(fond, (16 * k, 16 * k), masque)
@@ -59,13 +61,13 @@ def banniere(nom, photo=None, style=BUREAU):
     fond = Image.open(messages.IMAGES / style["fond"]).convert("RGB")
     calque = Image.new("RGBA", fond.size)
     d = ImageDraw.Draw(calque)
-    for y, couleur in RELIEF:
+    for y, couleur in style.get("relief", RELIEF):
         # la hauteur part du milieu des capitales : les accents ne décalent pas le mot
         d.text((centre[0], centre[1] + 14 * accent + taille * .364 + y * taille / 194), nom, font=police, fill=couleur, anchor="ms")
     calque = calque.rotate(style["angle"], Image.Resampling.BICUBIC, center=centre)
     fond.paste(calque, mask=calque)
     if photo:
-        rond = ronde(photo, style["rayon"])
+        rond = ronde(photo, style["rayon"], *style.get("cadre", ()))
         coin = (style["photo"][0] - rond.width // 2, style["photo"][1] - rond.height // 2)
         ombre = Image.new("L", fond.size)
         ImageDraw.Draw(ombre).ellipse((coin[0], coin[1] + 14, coin[0] + rond.width, coin[1] + 14 + rond.height), fill=150)

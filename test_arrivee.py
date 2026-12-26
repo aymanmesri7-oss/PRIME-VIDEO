@@ -56,6 +56,12 @@ async def test():
     # /bureaux rattrape ceux qui n'ont pas de bureau, sans annonce
     g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
     bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
+    # PRIME | RECRUTEMENT : Estelle souhaite la bienvenue, sans créer de bureau
+    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『👋』bienvenue"); qui = await rec.create_text_channel("『🤝』qui-t-a-invité")
+    vus = []; bureau.estelle = N(get_guild=lambda i: vus.append(i) or rec); w = va(80, "Max")
+    p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
+    pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt and vus == [a.RECRUTEMENT_ID]
+    assert len(rec.text_channels) == 2 and not w.add_roles.called
 asyncio.run(test()); print("test ok")
 
 # Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint

@@ -12,6 +12,7 @@ SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Déc
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
+RECRUTEMENT = {"qui-t-a-invité": "Qui t'a invité (dorée)", "parrainage": "Parrainage (dorée)"}  # salons de PRIME | RECRUTEMENT, tenus par Estelle
 INVITATION = "https://discord.gg/RdkKa3yHB"
 
 class BoutonInviter(discord.ui.Button):
@@ -45,7 +46,7 @@ class Prime(discord.Client):
             print("Présentation:", repr(ex))
 
     async def on_member_join(self, va):
-        await arrivee.accueillir(va)
+        await (arrivee.bienvenue if va.guild.id == arrivee.RECRUTEMENT_ID else arrivee.accueillir)(va)
 
     async def on_raw_member_remove(self, depart):
         if guild := self.get_guild(depart.guild_id):
@@ -77,13 +78,31 @@ async def poster(salon, modele, ancien=None):
     couleur, banniere, texte = messages.MODELES[modele]
     b = messages.Brouillon(salon, couleur, (banniere, (messages.IMAGES / banniere).read_bytes()), texte)
     vue = b.message()
-    if modele == "Inviter un ami":
-        vue.children[0].add_item(discord.ui.ActionRow(BoutonInviter(messages.emojis(salon.guild, ":prime_lien:"))))
+    if modele in ("Inviter un ami", "Parrainage (dorée)"):
+        bouton = BoutonInviter(messages.emojis(salon.guild, ":prime_lien:")) if couleur == messages.ROUGE else BoutonInviter("🔗")
+        if couleur == messages.OR:
+            bouton.style = discord.ButtonStyle.secondary
+        vue.children[0].add_item(discord.ui.ActionRow(bouton))
     personne = discord.AllowedMentions.none()
     if not ancien:
         await salon.send(view=vue, files=b.fichiers(), allowed_mentions=personne, silent=True)
     elif contenu([c.to_dict() for c in ancien.components]) != contenu(vue.to_components()):
         await ancien.edit(view=vue, attachments=b.fichiers(), allowed_mentions=personne)
+
+async def recrutement(estelle):
+    """Estelle poste ou met à jour ses messages dorés sur PRIME | RECRUTEMENT."""
+    if not (guild := estelle.get_guild(arrivee.RECRUTEMENT_ID)):
+        return print("Recrutement: serveur introuvable")
+    async with verrou:
+        for nom, modele in RECRUTEMENT.items():
+            if not (salon := messages.trouver(guild, nom)):
+                print("Recrutement: salon introuvable", nom)
+                continue
+            try:
+                miens = await trouves(salon, estelle.user.id, titre(messages.MODELES[modele][2]))
+                await poster(salon, modele, miens[0] if miens else None)
+            except discord.HTTPException as ex:
+                print("Recrutement:", nom, repr(ex))
 
 def copie(salon, message, fichiers):
     """Le même message, réécrit pour un autre bot : chaque bot doit utiliser ses propres emojis. fichiers : {nom: contenu}"""

@@ -11,6 +11,13 @@ CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bur
 IMAGE = "arrivee.webp"
 TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Entretien réussi, tu fais partie de l'équipe !**\n---\n:prime_fleche: Ton bureau : {bureau}"
 REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
+RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, juste la bienvenue
+TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
+**Content de te voir chez PRIME !**
+---
+**1.** Dis-nous qui t'a invité : #qui-t-a-invité
+**2.** Regarde combien tu peux gagner : #grille-de-paie-va
+**3.** Passe ton entretien : #instagram"""
 verrou = asyncio.Lock()  # deux arrivées en même temps : un bureau chacun
 
 def bureau_de(guild, id_va):
@@ -90,6 +97,20 @@ async def accueillir(va, annoncer=True):
         except discord.HTTPException as ex:
             await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans {place.mention}.")
     return True
+
+async def bienvenue(va):
+    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée dans « bienvenue ». PRIME le voit arriver, Estelle écrit."""
+    if va.bot:
+        return
+    guild = bureau.estelle.get_guild(va.guild.id)
+    if not guild or not (place := messages.trouver(guild, "bienvenue")):
+        return print("Bienvenue: salon introuvable")
+    try:
+        image = await bureau.carte(va, bureau.RECRUE)
+        b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
+        await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+    except discord.HTTPException as ex:
+        print("Bienvenue:", repr(ex))
 
 async def rattraper(guild):
     """/bureaux : crée le bureau des VA qui n'en ont pas. -> nombre créé"""

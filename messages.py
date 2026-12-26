@@ -48,6 +48,24 @@ https://discord.gg/RdkKa3yHB
 ---
 ### :prime_feu: PAS DE LIMITE !
 **Invite le plus de monde possible. Plus tu invites, plus tu gagnes !**"""),
+    "Qui t'a invité (dorée)": (OR, "invite_or.webp", """## :or_micro: QUI T'A INVITÉ ?
+**Écris ici le pseudo de la personne qui t'a invité.**
+---
+:or_piece: C'est grâce à ça qu'elle touche **son parrainage**.
+:or_fleche: Tu es venu tout seul ? Écris **« personne »**.
+:or_diamant: Ensuite, passe ton entretien : #instagram"""),
+    "Parrainage (dorée)": (OR, "parrainage_or.webp", """## :or_diamant: INVITE UN AMI, GAGNE DE L'ARGENT
+**1.** Envoie-lui **ce lien** :
+https://discord.gg/RdkKa3yHB
+**2.** Il écrit **ton pseudo** dans #qui-t-a-invité
+**3.** Il passe **son entretien**
+---
+### :or_piece: CE QUE TU GAGNES
+**Il rejoint = 0,10 $**
+**Il travaille et fait des subs = 1 $**
+---
+### :or_courbe: PAS DE LIMITE !
+**Plus tu invites, plus tu gagnes !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
