@@ -34,18 +34,19 @@ def prix(n):
 def dollars(centimes):
     return carte_subs.nombre(centimes // 100) + (f",{centimes % 100:02}" if centimes % 100 else "") + " $"
 
-def saison(maintenant=None):
-    """-> (début, fin) de la quinzaine en cours, ou None tant que SAISON_DEBUT (AAAA-MM-JJ) n'est pas réglé ou atteint."""
-    if not (jour := os.environ.get("SAISON_DEBUT", "").strip()):
-        return None
-    maintenant = (maintenant or datetime.now(PARIS)).astimezone(PARIS).replace(tzinfo=None)
+def depart():
+    """Premier jour de la saison 1 : la variable SAISON_DEBUT (AAAA-MM-JJ), sinon le lundi 4 janvier 2027."""
     try:
-        depart = datetime.fromisoformat(jour).replace(tzinfo=None)
+        return datetime.fromisoformat(os.environ.get("SAISON_DEBUT", "").strip() or "2027-01-04").replace(tzinfo=None)
     except ValueError:
         raise Erreur("SAISON_DEBUT est mal écrit sur Railway. Il faut une date comme 2027-01-04.")
-    if maintenant < depart:
+
+def saison(maintenant=None):
+    """-> (début, fin) de la quinzaine en cours, ou None avant la saison 1."""
+    maintenant = (maintenant or datetime.now(PARIS)).astimezone(PARIS).replace(tzinfo=None)
+    if maintenant < depart():
         return None
-    debut = depart + (maintenant - depart) // QUINZAINE * QUINZAINE
+    debut = depart() + (maintenant - depart()) // QUINZAINE * QUINZAINE
     return debut.replace(tzinfo=PARIS), (debut + QUINZAINE).replace(tzinfo=PARIS)
 
 def date(brut):
@@ -183,7 +184,7 @@ async def etat(it):
         return await it.followup.send("✅ La clé marche.\n❌ Mais aucun compte OnlyFans n'est connecté à Infloww.", ephemeral=True)
     membres = {m.name.lower() for m in it.guild.members}
     lignes = [f"✅ La clé marche. Compte connecté : **{', '.join(m.get('userName') or m.get('name') or '?' for m in modeles)}**",
-              f"📅 Quinzaine : du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}" if periode else "📅 Pas encore de date de saison : je compte tous les subs."]
+              f"📅 Quinzaine : du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}" if periode else f"📅 La saison 1 démarre le {depart():%d/%m}. D'ici là, je compte tous les subs."]
     stock = [l for l in suivi if liens.STOCK.fullmatch(a_qui[str(l["id"])])]
     lignes.append(f"🔗 Liens de suivi libres pour les prochains VA : **{len(stock)}**")
     for l in sorted((l for l in suivi if l not in stock), key=lambda l: -(l.get("subCount") or 0))[:40]:

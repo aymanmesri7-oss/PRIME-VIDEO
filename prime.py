@@ -2,6 +2,7 @@
 import asyncio, re
 import discord
 from discord import app_commands
+import affichage
 import arrivee
 import invitation
 import liens
@@ -46,6 +47,8 @@ class Prime(discord.Client):
             print("Présentation:", await reprendre(self, *PRESENTATION))
         except Exception as ex:  # rien n'est perdu : le message d'Estelle reste
             print("Présentation:", repr(ex))
+        if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
+            affichage.boucle.start(self)
 
     async def on_member_join(self, va):
         await (arrivee.bienvenue if va.guild.id == arrivee.RECRUTEMENT_ID else arrivee.accueillir)(va)
