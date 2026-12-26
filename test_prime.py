@@ -29,13 +29,13 @@ def monde():
 
 async def test():
     g, vieux, bots = monde()
-    grille = vieux(g.channels[0], messages.GRILLE); rang = vieux(g.channels[4], "## Obtiens ton rang")
+    grille = vieux(g.channels[0], messages.GRILLE); rang = vieux(g.channels[-1], "## Obtiens ton rang")
     humain, autre = vieux(g.channels[0], messages.GRILLE, 99), vieux(g.channels[0], "## Autre chose")
-    assert (await p.installer(bots, g)).count("✅") == 5
+    assert (await p.installer(bots, g)).count("✅") == 7
     assert grille.delete.called and rang.delete.called and not humain.delete.called and not autre.delete.called
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]
+    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1] * 7
     await p.installer(bots, g)
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]  # rejoué : pas de doublon
+    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1] * 7  # rejoué : pas de doublon
     assert not any(m.edit.called for s in g.channels for m in s.msgs if m.author.id == MOI)  # rien n'a changé : aucune modification
     vrai = messages.MODELES["Inviter un ami"]
     messages.MODELES["Inviter un ami"] = (*vrai[:2], vrai[2] + "\nnouveau")

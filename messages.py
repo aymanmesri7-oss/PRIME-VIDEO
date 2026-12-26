@@ -77,6 +77,12 @@ https://discord.gg/RdkKa3yHB
 ---
 ### :or_courbe: PAS DE LIMITE !
 **Plus tu invites, plus tu gagnes !**"""),
+    "Champion": (ROUGE, "champion.webp", """## :prime_couronne: QUI SERA LE CHAMPION ?
+:prime_trophee: **Finis top 1 de la saison.**
+:prime_etoile: **Tu auras le privilège d'avoir ton nom encadré ici !**"""),
+    "La roue": (ROUGE, "roue.webp", """## :prime_cadeau: FAIS TOURNER LA ROUE
+:prime_trophee: **Finis dans le top 3 de la saison.**
+:prime_diamant: **Tu auras le privilège de tourner la roue !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
@@ -139,7 +145,7 @@ VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_attention": "⚠️", "prime_cadeau": "🎁", "prime_argent": "💵"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_attention": "⚠️", "prime_cadeau": "🎁", "prime_argent": "💵", "prime_cible": "🎯", "prime_fusee": "🚀", "prime_couronne": "👑", "prime_etoile": "⭐"}  # seulement en rouge
 
 async def charger_emojis(client):
     """Donne au bot les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""

@@ -11,9 +11,9 @@ import tableaux
 
 SALONS = {"classement": 1573994663713706175, "saison": 1579500163590791228, "objectif": 1579223288205283483}
 TEXTES = {
-    "classement": "## :prime_trophee: QUI SERA LE NUMÉRO 1 ?\n**Fais des subs et prends sa place !**",
-    "saison": "## :prime_feu: ON GAGNE ENSEMBLE\n**Chaque sub compte. On va chercher l'objectif !**",
-    "objectif": "## :prime_eclair: ON LÂCHE RIEN\n**Tous ensemble, on explose l'objectif du jour !**",
+    "classement": "## :prime_trophee: QUI SERA DANS LE TOP 10 ?\n:prime_fleche: **Fais des subs et prends ta place !**",
+    "saison": "## :prime_feu: ON GAGNE ENSEMBLE\n:prime_diamant: **Chaque sub compte.**\n:prime_cible: **On va chercher l'objectif !**",
+    "objectif": "## :prime_eclair: ON LÂCHE RIEN\n:prime_fusee: **Tous ensemble, on explose l'objectif du jour !**",
 }
 OBJECTIFS = [100, 200, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000]  # subs par jour
 MOIS = "JANVIER FÉVRIER MARS AVRIL MAI JUIN JUILLET AOÛT SEPTEMBRE OCTOBRE NOVEMBRE DÉCEMBRE".split()
