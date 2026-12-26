@@ -1,4 +1,5 @@
-"""Parcours d'un nouveau VA dans son bureau : vidéo, compte, lien, puis Ayman prend le relais.
+"""Parcours d'un nouveau VA dans son bureau : vidéo, compte, lien. C'est PRIME qui parle (les vidéos ont la voix d'Ayman).
+Estelle lui sert d'yeux : elle seule a le droit de lire les messages et les fichiers des autres.
 Pour l'instant c'est une DÉMO : /demo_parcours joue la conversation dans le salon, avec un faux lien."""
 import asyncio, io, re, unicodedata
 import discord
@@ -12,6 +13,7 @@ DEMO = "-# 🧪 Démo"  # sert aussi à reconnaître les messages du parcours
 LIEN_DEMO = "https://heyyybio.com/exemple"
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
 SUITE = {"parcours:vu": "CRÉE TON COMPTE", "parcours:pret": "ENVOIE TON COMPTE", "parcours:valider": "COMPTE VALIDÉ"}  # bouton -> titre du message suivant
+estelle = parleur = None  # les deux bots, donnés par main.py ; parleur = PRIME, ou Estelle s'il est éteint
 verrou = asyncio.Lock()  # double clic : un seul message
 
 def salon_nomme(guild, bout):
@@ -42,6 +44,7 @@ def image(nom):
 
 async def ma_video(guild):
     """La dernière vidéo postée dans REGARDE-ICI-DABORD. -> (fichier, salon) ; fichier vide si absente ou trop lourde."""
+    guild = estelle.get_guild(guild.id) or guild
     salon = salon_nomme(guild, "regarde-ici")
     if salon:
         async for m in salon.history(limit=50):
@@ -64,7 +67,7 @@ async def accueil(salon, va):
         video, ou = None, None
     video = video or image("etape_video.webp")
     await dire(salon, (bureau.NOM_IMAGE,), f"## :prime_trophee: FÉLICITATIONS {va.mention}\n**Bienvenue chez PRIME Agency !**", "---",
-               "### :prime_un: REGARDE MA VIDÉO\n**Je t'explique tout ce que tu dois faire.**", (video.filename,),
+               "### :prime_un: REGARDE CETTE VIDÉO\n**Tout ce que tu dois faire est dedans.**", (video.filename,),
                boutons=(ouvrir("OUVRIR LE SALON", ou) if ou else None, bouton("C'EST REGARDÉ", "vu")),
                fichiers=(discord.File(io.BytesIO(banniere), bureau.NOM_IMAGE), video), va=va)
 
@@ -99,17 +102,23 @@ async def clic(it):
         elif action == "parcours:pret":
             await dire(salon, "## :prime_trois: ENVOIE TON COMPTE\n**Colle le lien de ton compte Instagram ici.**\nExemple : `instagram.com/ton.compte`")
         else:
-            await dire(salon, "## :prime_valide: COMPTE VALIDÉ !\n**Voici ton lien. Chaque sub qui passe par lui compte pour toi.**", f"```{LIEN_DEMO}```", "---",
-                       ":prime_couronne: **Je te laisse avec Ayman, il prend le relais.**", boutons=(bouton("COPIER MON LIEN", "copier"),))
+            await dire(salon, "## :prime_valide: COMPTE VALIDÉ !\n**Voici ton lien. Chaque sub qui passe par lui compte pour toi.**", f"```{LIEN_DEMO}```",
+                       boutons=(bouton("COPIER MON LIEN", "copier"),))
+
+async def on_interaction(it):
+    await clic(it)
 
 async def message(m):
-    """Le VA colle son compte : Estelle répond, l'équipe valide."""
+    """Le VA colle son compte : Estelle le voit, PRIME répond, l'équipe valide."""
     if m.author.bot or not m.guild or not INSTA.search(m.content):
         return
+    salon = parleur.get_channel(m.channel.id)
+    if not salon:  # PRIME n'a pas accès à ce salon
+        return
     async with verrou:
-        if not await deja(m.channel, "ENVOIE TON COMPTE") or await deja(m.channel, "COMPTE REÇU"):
+        if not await deja(salon, "ENVOIE TON COMPTE") or await deja(salon, "COMPTE REÇU"):
             return
-        await dire(m.channel, "## :prime_chrono: COMPTE REÇU\n**On le vérifie, ton lien arrive.**", boutons=(bouton("VALIDER (ÉQUIPE)", "valider"),))
+        await dire(salon, "## :prime_chrono: COMPTE REÇU\n**On le vérifie, ton lien arrive.**", boutons=(bouton("VALIDER (ÉQUIPE)", "valider"),))
 
 async def commande(it):
     if not await liens.admin(it):

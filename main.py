@@ -118,15 +118,12 @@ class Bot(discord.Client):
     async def on_guild_channel_create(self, salon):
         await bureau.nouveau(salon)
 
-    async def on_interaction(self, it):
-        await parcours.clic(it)
-
     async def on_message(self, m):
         await parcours.message(m)
 
-bot = Bot()
+bot = parcours.estelle = parcours.parleur = Bot()
 
-@bot.tree.command(name="demo_parcours", description="Joue la démo du parcours d'un nouveau VA dans ce salon")
+@app_commands.command(name="demo_parcours", description="Joue la démo du parcours d'un nouveau VA dans ce salon")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def demo_parcours(it: discord.Interaction):
@@ -185,14 +182,18 @@ async def installer_prime(it: discord.Interaction):
 PRIME_TOKEN = os.environ.get("PRIME_TOKEN", "").strip()
 bot.tree.add_command(envoyer)
 if not PRIME_TOKEN:
-    bot.tree.add_command(commande_rangs)  # sans PRIME, Estelle garde les rangs
+    bot.tree.add_command(commande_rangs)  # sans PRIME, Estelle garde les rangs et le parcours
+    bot.tree.add_command(demo_parcours)
+    bot.event(parcours.on_interaction)
 
 async def lancer():
     discord.utils.setup_logging()
     async def allumer_prime():
         try:
             async with prime.Prime(bot) as p:
-                for c in (envoyer, commande_rangs, installer_prime):
+                parcours.parleur = p
+                p.event(parcours.on_interaction)
+                for c in (envoyer, commande_rangs, installer_prime, demo_parcours):
                     p.tree.add_command(c)
                 await p.start(PRIME_TOKEN)
         except Exception as ex:  # mauvais token : Estelle continue sans lui
