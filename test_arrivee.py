@@ -2,7 +2,7 @@
 import asyncio
 from types import SimpleNamespace as N
 from unittest.mock import AsyncMock, MagicMock
-import discord, arrivee as a, bureau, liens, main, prime, rangs
+import discord, invitation, arrivee as a, bureau, liens, main, prime, rangs
 
 b_poster = bureau.poster = AsyncMock(return_value=True); bureau.ma_video = AsyncMock(return_value=("video.mp4", b"x")); bureau.carte = AsyncMock(return_value=b"img")
 bureau.estelle = N(get_guild=lambda i: g)
@@ -35,13 +35,13 @@ def va(i, nom, bot=False):
     v = VA(id=i, name=nom, display_name=nom, bot=bot, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
 
 async def test():
-    g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON)
+    g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON); quest = await g.create_text_channel("『』qui-t-a-invité")
     k = va(3, "Koffi")
     await asyncio.gather(a.accueillir(k), a.accueillir(k))  # deux signaux pour la même arrivée : un seul bureau
     s, = [s for s in g.text_channels if s.name.startswith("🏠")]
     assert s.name == "🏠・koffi" and s.category.name == a.CATEGORIE and s.overwrites[g.default_role].view_channel is False and s.overwrites[k].send_messages and len(s.overwrites) == 4
     assert k.add_roles.call_args.args[0].id == 6 and b_poster.await_args.kwargs == {"prevenir": True}  # le rôle VA simple, pas manager ni admin
-    bienvenue.send.assert_awaited_once(); vue = str(bienvenue.send.call_args.kwargs["view"].to_components()); assert "<@3>" in vue and s.mention in vue
+    bienvenue.send.assert_not_called(); quest.send.assert_awaited_once(); assert "<@3>" in quest.send.call_args.args[0]  # la bienvenue attend sa réponse
     k2 = va(4, "Koffi"); await a.accueillir(k2); assert a.bureau_de(g, 4) is not s  # même prénom : son propre bureau
     for i in range(10, 29): await a.accueillir(va(i, f"v{i}"))
     assert [len(c.channels) for c in g.categories] == [20, 1] and g.categories[1].name.endswith(" 2")
@@ -56,14 +56,33 @@ async def test():
     # /bureaux rattrape ceux qui n'ont pas de bureau, sans annonce
     g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
     bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
-    # PRIME | RECRUTEMENT : Estelle souhaite la bienvenue, sans créer de bureau
+    # qui t'a invité : une seule réponse, PRIME souhaite la bienvenue avec la vidéo, Estelle note le parrainage
+    g = serveur(); g.me = VA(id=50, bot=True); pl = await g.create_text_channel("『👋』bienvenue"); jr = await g.create_text_channel("『』parrainage"); q = await g.create_text_channel("『』qui-t-a-invité"); adm = await g.create_text_channel(liens.SALON)
+    bureau.parleur = N(get_guild=lambda i: g); w, ami = va(80, "Max"), va(81, "Koffi"); postes = []
+    async def envoi(view, files, allowed_mentions): postes.append(N(author=N(bot=True), components=[discord.components._component_factory(c) for c in view.to_components()]))
+    async def hist(limit):
+        for m in postes: yield m
+    pl.send = AsyncMock(side_effect=envoi); pl.history = hist
+    appel, autre = N(author=N(id=50), mentions=[w], components=[], delete=AsyncMock()), N(author=N(id=50), mentions=[ami], components=[], delete=AsyncMock())
+    async def appels(limit):
+        for m in (appel, autre): yield m
+    q.history = appels; clic = lambda: N(user=w, channel=q, guild=g, response=AsyncMock(), followup=AsyncMock())
+    for faux in (w, va(82, "bot", True)): i = clic(); await invitation.repondre(i, faux); i.response.send_message.assert_awaited_once()
+    assert not postes and not jr.send.called
+    await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
+    assert len(postes) == 1 and jr.send.await_count == 1 and [f.filename for f in pl.send.call_args.kwargs["files"]] == [a.IMAGE, a.VIDEO]
+    txt = str(postes[0].components[0].to_dict()); assert "BIENVENUE <@80>" in txt and "invité par <@81>" in txt and "<@81>" in str(jr.send.call_args.kwargs["view"].to_components())
+    appel.delete.assert_awaited_once(); autre.delete.assert_not_called()
+    postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul
+    pl.send.side_effect = refus; postes.clear(); i = clic(); await invitation.repondre(i, ami); assert jr.send.await_count == 1 and adm.send.called and "réessaie" in i.followup.send.call_args.args[0]
+    # PRIME | RECRUTEMENT : PRIME souhaite la bienvenue (il y a une vidéo), sans créer de bureau
     rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『👋』bienvenue"); qui = await rec.create_text_channel("『📸』instagram")
-    vus = []; bureau.estelle = N(get_guild=lambda i: vus.append(i) or rec); w = va(80, "Max")
+    w = va(80, "Max")
     p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
-    pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt and vus == [a.RECRUTEMENT_ID]
+    pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
     assert len(rec.text_channels) == 2 and not w.add_roles.called
     assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
-    it = N(user=w, channel=pl, guild=rec, permissions=perms(True), response=AsyncMock(), followup=AsyncMock()); pl.send.reset_mock()
+    it = N(user=w, channel=pl, guild=rec, guild_id=rec.id, permissions=perms(True), response=AsyncMock(), followup=AsyncMock()); pl.send.reset_mock()
     await a.simuler(it); assert it.followup.send.call_args.kwargs["ephemeral"] and "BIENVENUE <@80>" in str(it.followup.send.call_args.kwargs["view"].to_components()); pl.send.assert_not_called()
 asyncio.run(test()); print("test ok")
 

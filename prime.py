@@ -3,6 +3,7 @@ import asyncio, re
 import discord
 from discord import app_commands
 import arrivee
+import invitation
 import liens
 import messages
 import rangs
@@ -12,7 +13,7 @@ SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Déc
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
-RECRUTEMENT = {1586374815999070208: "Parrainage (dorée)"}  # salons de PRIME | RECRUTEMENT tenus par Estelle (par numéro : Ayman peut les renommer)
+ESTELLE = {1586374815999070208: "Parrainage (dorée)", 1586378355492786328: "Qui t'a invité", 1586378099145187471: "Les parrainages"}  # salons tenus par Estelle, par numéro : Ayman peut les renommer
 INVITATION = "https://discord.gg/RdkKa3yHB"
 
 class BoutonInviter(discord.ui.Button):
@@ -83,26 +84,26 @@ async def poster(salon, modele, ancien=None):
         if couleur == messages.OR:
             bouton.style = discord.ButtonStyle.secondary
         vue.children[0].add_item(discord.ui.ActionRow(bouton))
+    if modele == "Qui t'a invité":
+        vue.children[0].add_item(discord.ui.ActionRow(invitation.ChoixParrain())).add_item(discord.ui.ActionRow(invitation.Personne()))
     personne = discord.AllowedMentions.none()
     if not ancien:
         await salon.send(view=vue, files=b.fichiers(), allowed_mentions=personne, silent=True)
     elif contenu([c.to_dict() for c in ancien.components]) != contenu(vue.to_components()):
         await ancien.edit(view=vue, attachments=b.fichiers(), allowed_mentions=personne)
 
-async def recrutement(estelle):
-    """Estelle poste ou met à jour ses messages dorés sur PRIME | RECRUTEMENT."""
-    if not (guild := estelle.get_guild(arrivee.RECRUTEMENT_ID)):
-        return print("Recrutement: serveur introuvable")
+async def tenir(estelle):
+    """Estelle poste ou met à jour ses messages, sur les deux serveurs."""
     async with verrou:
-        for nom, modele in RECRUTEMENT.items():
-            if not (salon := guild.get_channel(nom)):
-                print("Recrutement: salon introuvable", nom)
+        for numero, modele in ESTELLE.items():
+            if not (salon := estelle.get_channel(numero)):
+                print("Estelle: salon introuvable", modele)
                 continue
             try:
                 miens = await trouves(salon, estelle.user.id, titre(messages.MODELES[modele][2]))
-                await poster(salon, modele, miens[0] if miens else None)
+                await poster(salon, modele, miens[-1] if miens else None)
             except discord.HTTPException as ex:
-                print("Recrutement:", nom, repr(ex))
+                print("Estelle:", modele, repr(ex))
 
 def copie(salon, message, fichiers):
     """Le même message, réécrit pour un autre bot : chaque bot doit utiliser ses propres emojis. fichiers : {nom: contenu}"""

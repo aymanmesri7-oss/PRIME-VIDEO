@@ -64,21 +64,22 @@ async def test():
     s.send = envoi; assert "✅" in await p.reprendre(bots, *p.PRESENTATION); n, = s.msgs; assert n.author.id == MOI
     recu = p.contenu([n.components[0].to_dict()]); assert recu == [x.replace(":111>", ":222>") for x in p.contenu([cad])] and "modifié" in str(recu) and ":222>" in str(recu)
     assert "rien" in await p.reprendre(bots, *p.PRESENTATION) and s.msgs == [n]  # rejoué : rien ne bouge
-    # Estelle tient les salons dorés du recrutement
-    g, vieux, bots = monde(); g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[]) for i, n in enumerate(["inviter-un-ami", "instagram"])]; g.get_channel = lambda i: g.channels[0] if i in p.RECRUTEMENT else None
-    e = N(user=N(id=MOI), get_guild=lambda i: g if i == p.arrivee.RECRUTEMENT_ID else None)
-    await p.recrutement(e); await p.recrutement(e)  # rejoué : pas de doublon
-    assert [len(s.msgs) for s in g.channels] == [1, 0] and not any(s.msgs[0].edit.called for s in g.channels[:1])
-    par = str(g.channels[0].msgs[0].components[0].to_dict()); assert "prime_inviter" in par and "0,10 $" in par
+    # Estelle tient ses salons sur les deux serveurs
+    g, vieux, bots = monde(); ids = list(p.ESTELLE); g.channels = [Salon(id=i, name=n, mention=f"<#{i}>", guild=g, msgs=[]) for i, n in zip(ids, ("ami", "『』qui-t-a-invité", "『』parrainage"))]
+    e = N(user=N(id=MOI), get_channel=lambda i: next(s for s in g.channels if s.id == i))
+    await p.tenir(e); await p.tenir(e)  # rejoué : pas de doublon
+    assert [len(s.msgs) for s in g.channels] == [1, 1, 1] and not any(s.msgs[0].edit.called for s in g.channels)
+    par, qui, _ = [str(s.msgs[0].components[0].to_dict()) for s in g.channels]
+    assert "prime_inviter" in par and "0,10 $" in par and "avoir passé ton entretien" in par and "prime_parrain'" in qui and "prime_parrain_personne" in qui
     # envoi refusé : Estelle garde son message
     g, vieux, bots = monde(); grille = vieux(g.channels[0], messages.GRILLE)
     async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")
     g.channels[0].send = refus
     assert "❌" in await p.installer(bots, g) and not grille.delete.called
-    assert {c.name for c in v.bot.tree.get_commands()} == {"envoyer", "rangs", "installer_video", "installer_liens", "simuler_bienvenue", "bureaux"}
+    assert {c.name for c in v.bot.tree.get_commands()} == {"envoyer", "rangs", "installer_video", "installer_liens", "bureaux"}
     q = p.Prime(v.bot)
     for c in (v.envoyer, v.commande_rangs, v.installer_prime): q.tree.add_command(c)
-    assert len(q.tree.get_commands()) == 3 and len(v.bot.tree.get_commands()) == 6
+    assert len(q.tree.get_commands()) == 3 and len(v.bot.tree.get_commands()) == 5
 
 asyncio.run(test()); print("test ok")
 

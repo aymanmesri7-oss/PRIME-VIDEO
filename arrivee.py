@@ -2,6 +2,7 @@
 import asyncio, io, re, unicodedata
 import discord
 import bureau
+import invitation
 import liens
 import messages
 import rangs
@@ -9,7 +10,13 @@ import rangs
 PAR_CATEGORIE = 20
 CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bureau n'existe encore
 IMAGE = "arrivee.webp"
-TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Entretien réussi, tu fais partie de l'équipe !**\n---\n:prime_fleche: Ton bureau : {bureau}"
+VIDEO = "emplacement.mp4"  # vidéo noire en attendant celle d'Ayman : « descends tout en bas, ton bureau est là »
+TEXTE = """## :prime_trophee: BIENVENUE {va}
+{invite}**On te souhaite la bienvenue chez PRIME INSTAGRAM !**
+---
+:prime_video: **Regarde cette vidéo.**
+:prime_fleche: Ensuite, descends **tout en bas du serveur** : c'est ton bureau{bureau}
+Là-bas, **tout est expliqué**."""
 REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
 RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, juste la bienvenue
 TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
@@ -85,18 +92,16 @@ async def accueillir(va, annoncer=True):
             await alerter(guild, f"❌ Rôle {role.name} pas donné à {va.mention}. Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
     else:
         await alerter(guild, f"❌ Pas de rôle « VA » trouvé pour {va.mention}.")
+    vu = bureau.estelle.get_guild(guild.id) if bureau.estelle else None
     try:
-        vu = bureau.estelle.get_guild(guild.id) if bureau.estelle else None
         await bureau.poster(salon, await bureau.ma_video(vu) if vu else None, prevenir=True)
     except discord.HTTPException as ex:
         await alerter(guild, f"❌ Message d'accueil pas envoyé dans {salon.mention} ({ex}). Tape /bureaux pour réessayer.")
-    if annoncer and (place := messages.trouver(guild, "bienvenue")):
+    if annoncer:
         try:
-            image = await bureau.carte(va, bureau.ARRIVEE)
-            b = messages.Brouillon(place, messages.ROUGE, (IMAGE, image), TEXTE.format(va=va.mention, bureau=salon.mention))
-            await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+            await invitation.demander(vu, va)
         except discord.HTTPException as ex:
-            await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans {place.mention}.")
+            await alerter(guild, f"❌ {va.mention} pas appelé dans « {invitation.QUESTION} » ({ex}).")
     return True
 
 async def message_recrue(va, place):
@@ -105,20 +110,36 @@ async def message_recrue(va, place):
     b.video = ("bienvenue.mp4", (messages.IMAGES / "bienvenue.mp4").read_bytes())
     return b
 
+async def message_equipe(va, place, parrain):
+    """Sur PRIME | INSTAGRAM, une fois qu'il a dit qui l'a invité."""
+    image = await bureau.carte(va, bureau.ARRIVEE)
+    invite = f"Tu as été invité par {parrain.mention}.\n" if parrain else ""
+    son_bureau = bureau_de(va.guild, va.id)
+    b = messages.Brouillon(place, messages.ROUGE, (IMAGE, image), TEXTE.format(va=va.mention, invite=invite, bureau=f" {son_bureau.mention}" if son_bureau else "."))
+    b.video = (VIDEO, (messages.IMAGES / VIDEO).read_bytes())
+    return b
+
+async def souhaiter(va, parrain):
+    """PRIME poste la bienvenue sur PRIME | INSTAGRAM. -> salon"""
+    guild = (bureau.parleur and bureau.parleur.get_guild(va.guild.id)) or va.guild
+    place = messages.trouver(guild, "bienvenue")
+    b = await message_equipe(guild.get_member(va.id) or va, place, parrain)
+    await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+    return place
+
 async def simuler(it):
     """/simuler_bienvenue : le message que verrait un nouveau, montré seulement à l'admin."""
     if not await liens.admin(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
-    b = await message_recrue(it.user, it.channel)
+    b = await (message_recrue(it.user, it.channel) if it.guild_id == RECRUTEMENT_ID else message_equipe(it.user, it.channel, it.user))
     await it.followup.send(view=b.message(), files=b.fichiers(), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 async def bienvenue(va):
-    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée dans « bienvenue ». PRIME le voit arriver, Estelle écrit."""
+    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée et la vidéo dans « bienvenue »."""
     if va.bot:
         return
-    guild = bureau.estelle.get_guild(va.guild.id)
-    if not guild or not (place := messages.trouver(guild, "bienvenue")):
+    if not (place := messages.trouver(va.guild, "bienvenue")):
         return print("Bienvenue: salon introuvable")
     try:
         b = await message_recrue(va, place)

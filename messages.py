@@ -40,23 +40,35 @@ De **0,50 $** à **1,00 $** par sub.
 :prime_un: Envoie-lui **ce lien** :
 https://discord.gg/RdkKa3yHB
 :prime_deux: Il rejoint le Discord et passe **son entretien**
-:prime_trois: À l'entretien, il donne **ton pseudo**
+:prime_trois: Il te choisit dans #qui-t-a-invité
 ---
 ### :prime_argent: CE QUE TU GAGNES
-**Il rejoint = 0,10 $**
+**Il rejoint l'équipe = 0,10 $**
 **Il travaille et fait des subs = 1 $**
 ---
 ### :prime_feu: PAS DE LIMITE !
 **Invite le plus de monde possible. Plus tu invites, plus tu gagnes !**"""),
+    "Qui t'a invité": (ROUGE, "invite.webp", """## :prime_micro: QUI T'A INVITÉ ?
+**Choisis son pseudo dans la liste.**
+---
+:prime_piece: C'est comme ça qu'il reçoit **son argent**.
+:prime_attention: Tu ne peux répondre **qu'une seule fois**."""),
+    "Les parrainages": (ROUGE, "parrainage.webp", """## :prime_cadeau: LES PARRAINAGES
+**Chaque ami invité s'affiche ici, avec ce que tu gagnes.**
+---
+:prime_fleche: Pour inviter quelqu'un : #inviter-un-ami"""),
     "Parrainage (dorée)": (OR, "parrainage_or.webp", """## :or_diamant: INVITE UN AMI, GAGNE DE L'ARGENT
 **1.** Envoie-lui **ce lien** :
 https://discord.gg/RdkKa3yHB
-**2.** Il passe **son entretien**
-**3.** À l'entretien, il donne **ton pseudo**
+**2.** Il rejoint ce Discord et passe **son entretien**
+**3.** Une fois pris, il te choisit dans **qui-t-a-invité**, sur PRIME | INSTAGRAM
 ---
 ### :or_piece: CE QUE TU GAGNES
-**Il rejoint = 0,10 $**
+**Il rejoint l'équipe = 0,10 $**
 **Il travaille et fait des subs = 1 $**
+---
+### :or_cloche: POUR RECEVOIR TON ARGENT
+**Tu dois avoir passé ton entretien chez PRIME.**
 ---
 ### :or_courbe: PAS DE LIMITE !
 **Plus tu invites, plus tu gagnes !**"""),
@@ -122,7 +134,7 @@ VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_cadeau": "🎁", "prime_argent": "💵"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_attention": "⚠️", "prime_cadeau": "🎁", "prime_argent": "💵"}  # seulement en rouge
 
 async def charger_emojis(client):
     """Donne au bot les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""

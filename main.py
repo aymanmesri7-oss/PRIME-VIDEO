@@ -3,6 +3,7 @@ import discord
 from discord import app_commands
 import arrivee
 import bureau
+import invitation
 import liens
 import messages
 import prime
@@ -109,14 +110,14 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()))  # les boutons marchent encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()).add_item(invitation.Personne()).add_item(invitation.ChoixParrain()))  # les boutons marchent encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)
         self.vocal.start()
 
     async def on_ready(self):
-        await prime.recrutement(self)
+        await prime.tenir(self)
 
     async def on_voice_state_update(self, _membre, avant, apres):
         await vocal.mouvement(self, avant, apres)
@@ -134,7 +135,7 @@ bot = bureau.estelle = Bot()
 async def commande_bureaux(it: discord.Interaction):
     await bureau.commande(it)
 
-@bot.tree.command(name="simuler_bienvenue", description="Montre le message de bienvenue d'un nouveau (toi seul le vois)")
+@app_commands.command(name="simuler_bienvenue", description="Montre le message de bienvenue d'un nouveau (toi seul le vois)")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def simuler_bienvenue(it: discord.Interaction):
@@ -198,7 +199,7 @@ async def lancer():
                 try:
                     async with prime.Prime(bot, membres) as p:
                         bureau.parleur = p
-                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux):
+                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux, simuler_bienvenue):
                             p.tree.add_command(c)
                         await p.start(PRIME_TOKEN)
                     break
