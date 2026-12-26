@@ -99,13 +99,28 @@ async def admin(it):
     await it.response.send_message("⛔ Réservé aux admins.", ephemeral=True)
     return False
 
+def qui(guild, saisie):
+    """Le membre Discord derrière ce qu'a tapé l'admin : mention, nom d'utilisateur, ou nom affiché s'il est seul à le porter."""
+    import bureau
+    guild = (bureau.parleur and bureau.parleur.get_guild(guild.id)) or guild  # PRIME voit tous les membres, pas Estelle
+    cherche = saisie.strip().strip("<@!>").strip().lower()
+    membres = [m for m in guild.members if not m.bot]
+    if exact := [m for m in membres if cherche in (m.name.lower(), str(m.id))]:
+        return exact[0]
+    affiches = [m for m in membres if m.display_name.lower().strip() == cherche]
+    return affiches[0] if len(affiches) == 1 else None
+
 class Formulaire(discord.ui.Modal, title="Créer un lien"):
     pseudo = discord.ui.TextInput(label="Colle le pseudo du VA", max_length=33)
 
     async def on_submit(self, it: discord.Interaction):
         if await admin(it):
             await it.response.defer(thinking=True)
-            await it.followup.send(await reponse(self.pseudo.value), allowed_mentions=discord.AllowedMentions.none())
+            va = qui(it.guild, self.pseudo.value)
+            texte = await reponse(va.name if va else self.pseudo.value)
+            if not texte.startswith("❌"):  # le lien porte le nom d'utilisateur Discord : c'est lui qui relie les subs au VA
+                texte += f"\n✅ Relié à {va.mention}" if va else "\n⚠️ Personne avec ce nom ici : il ne pourra pas voir ses subs. Mets son nom d'utilisateur Discord."
+            await it.followup.send(texte, allowed_mentions=discord.AllowedMentions.none())
 
 class BoutonLien(discord.ui.Button):
     def __init__(self, emoji=None):

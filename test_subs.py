@@ -24,6 +24,9 @@ garde = {k: os.environ.pop(k) for k in ("INFLOWW_KEY", "INFLOWW_OID")}
 assert s.cle() == s.oid() == ""
 os.environ["INFLOWW_TOKEN"] = "= st_ifw_12345678901234569abc "; assert s.cle() == "st_ifw_12345678901234569abc" and s.oid() == "1234567890123456"
 del os.environ["INFLOWW_TOKEN"]; os.environ.update(garde)
+M = lambda i, nom, aff, bot=False: N(id=i, name=nom, display_name=aff, bot=bot)
+g = N(id=1, members=[M(1, "lucas_229", "Lucas"), M(2, "marie", "Lili"), M(3, "marie2", "Lili"), M(4, "robot", "Zoe", True)])
+assert [getattr(s.liens.qui(g, x), "id", None) for x in ("@Lucas_229", "lucas ", "<@2>", "Lili", "marie", "Zoe", "inconnu")] == [1, 1, 2, None, 2, None, None]
 appels, modeles = [], [{"id": "9", "userName": "Javi"}]
 debut = s.saison()[0].astimezone(timezone.utc); ms = lambda d: str(int(d.timestamp() * 1000))
 FANS = [{"fanId": f"f{i}", "subscribedTime": ms(debut + timedelta(minutes=i))} for i in range(120)]
