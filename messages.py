@@ -97,6 +97,16 @@ https://discord.gg/RdkKa3yHB
 :prime_un: **Télécharge une image juste en dessous.**
 :prime_deux: **Mets-la en story.**
 :prime_feu: **Une story par jour, tous les jours !**"""),
+    "Suggestions": (ROUGE, "suggestions.webp", """## :prime_etoile: DONNE TES IDÉES
+:prime_micro: **Une idée ? Un problème ? Écris-le ici.**
+:prime_diamant: **On lit tout, et les bonnes idées, on les fait !**"""),
+    "Texte lien": (ROUGE, "texte_lien.webp", """## :prime_lien: METS TON LIEN EN STORY
+:prime_un: **Mets ton image en story.**
+:prime_deux: **Ajoute le sticker « Lien » et colle ton lien.**
+:prime_trois: **Appuie sur « Personnaliser le texte du sticker ».**
+:prime_fleche: **Copie un texte en dessous et colle-le.**
+---
+:prime_video: **Regarde la vidéo, je te montre comment faire.**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
@@ -159,10 +169,12 @@ for i, (salon, nom) in enumerate(ETAPES.items(), 1):
     MODELES[f"Étape {i}"] = (ROUGE, f"etape_{i}.webp", f"""## :prime_fusee: ÉTAPE {i} : {nom}
 :prime_video: **{"On commence ici" if i == 1 else f"Tu es à l'étape {i}"}. Regarde cette vidéo.**
 {fin}""")
+# envoyés un par un sous « Texte lien » : un appui long suffit pour en copier un seul
+TEXTES_LIEN = ["come say hiii 💕", "come chat with meee 🎀", "don’t be shyyy 🥺", "text meee 💌", "come talkkk 🤭", "hiii youuu 💕", "dm meee 🎀", "let’s chattt 💬", "heyyy cutieee 🥰", "come hereee 🤭", "say hiii babeee 💕", "message meee 💌", "come chillll 🧸"]
 VOCAL = ("🎙️ REJOINDRE LE VOCAL", "#ENTRETIEN")
 BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15h", "Rappel 20h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
-VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)}  # tout en bas du cadre
+VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)} | {"Texte lien": "emplacement.mp4"}  # tout en bas du cadre
 
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}

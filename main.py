@@ -169,7 +169,7 @@ async def installer_liens(it: discord.Interaction):
 
 @app_commands.command(name="envoyer", description="Le bot envoie un message au style PRIME (tu vois l'aperçu avant)")
 @app_commands.describe(modele="Un message déjà prêt, ou libre", image="Ta bannière (remplace celle du modèle)", salon="Où l'envoyer (sinon : ici)", couleur="La bande sur le côté")
-@app_commands.choices(modele=[app_commands.Choice(name=n, value=n) for n in messages.MODELES if not n.startswith("Étape")], couleur=[app_commands.Choice(name=n, value=n) for n in messages.COULEURS])
+@app_commands.choices(modele=[app_commands.Choice(name=n, value=n) for n in messages.MODELES if n not in {*prime.SALONS.values(), *prime.ESTELLE.values()}], couleur=[app_commands.Choice(name=n, value=n) for n in messages.COULEURS])
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def envoyer(it: discord.Interaction, modele: str, image: discord.Attachment | None = None, salon: discord.TextChannel | None = None, couleur: str | None = None):

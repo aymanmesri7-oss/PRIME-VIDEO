@@ -11,15 +11,16 @@ for b in (MOI, ESTELLE):
 class Salon(N):
     async def history(self, limit, oldest_first=False):
         for m in list(self.msgs): yield m
-    async def send(self, view, files, allowed_mentions, silent):
+    async def send(self, texte="", view=None, files=(), allowed_mentions=None, silent=False):
+        if texte: self.textes.append(texte); self.msgs.append(N(author=N(id=MOI), components=[], content=texte, edit=AsyncMock())); return
         assert silent and allowed_mentions.to_dict() == {"parse": []}
-        m = N(author=N(id=MOI), components=[discord.components._component_factory(c) for c in view.to_components()], jump_url="u", edit=AsyncMock())
+        m = N(author=N(id=MOI), content="", components=[discord.components._component_factory(c) for c in view.to_components()], jump_url="u", edit=AsyncMock())
         self.msgs.append(m); return m
     def permissions_for(self, _): return discord.Permissions.all()
 
 def monde():
     g = N(emojis=[], me=N(id=MOI), get_role=lambda i: N(mention=f"<@&{i}>"))
-    g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[]) for i, n in enumerate([*p.SALONS, "les-rangs"])]
+    g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[], textes=[]) for i, n in enumerate([*p.SALONS, "les-rangs"])]
     def vieux(s, texte, auteur=ESTELLE):
         c = messages.Brouillon(s, 1, None, texte).cadre()
         m = N(author=N(id=auteur), components=[discord.components._component_factory(c.to_component_dict())])
@@ -33,9 +34,10 @@ async def test():
     humain, autre = vieux(g.channels[0], messages.GRILLE, 99), vieux(g.channels[0], "## Autre chose")
     assert (await p.installer(bots, g)).count("✅") == len(p.SALONS) + 1
     assert grille.delete.called and rang.delete.called and not humain.delete.called and not autre.delete.called
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1] * len(g.channels)
+    assert [sum(m.author.id == MOI and bool(m.components) for m in s.msgs) for s in g.channels] == [1] * len(g.channels)
     await p.installer(bots, g)
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1] * len(g.channels)  # rejoué : pas de doublon
+    assert [sum(m.author.id == MOI and bool(m.components) for m in s.msgs) for s in g.channels] == [1] * len(g.channels)  # rejoué : pas de doublon
+    assert [s.textes for s in g.channels if s.textes] == [messages.TEXTES_LIEN]  # un par un, une seule fois
     assert not any(m.edit.called for s in g.channels for m in s.msgs if m.author.id == MOI)  # rien n'a changé : aucune modification
     vrai = messages.MODELES["Inviter un ami"]
     messages.MODELES["Inviter un ami"] = (*vrai[:2], vrai[2] + "\nnouveau")
@@ -65,17 +67,17 @@ async def test():
     recu = p.contenu([n.components[0].to_dict()]); assert recu == [x.replace(":111>", ":222>") for x in p.contenu([cad])] and "modifié" in str(recu) and ":222>" in str(recu)
     assert "rien" in await p.reprendre(bots, *p.PRESENTATION) and s.msgs == [n]  # rejoué : rien ne bouge
     # Estelle tient ses salons sur les deux serveurs
-    g, vieux, bots = monde(); ids = list(p.ESTELLE); g.channels = [Salon(id=i, name=n, mention=f"<#{i}>", guild=g, msgs=[]) for i, n in zip(ids, ("ami", "『』qui-t-a-invité", "『』parrainage", "flex", "gagnantes", "story"))]
+    g, vieux, bots = monde(); ids = list(p.ESTELLE); g.channels = [Salon(id=i, name=n, mention=f"<#{i}>", guild=g, msgs=[], textes=[]) for i, n in zip(ids, ("ami", "『』qui-t-a-invité", "『』parrainage", "flex", "gagnantes", "story", "suggestions"))]
     fich = lambda n, w=900, t="image/png", z=9: N(filename=n, width=w, height=1600, content_type=t, size=z, to_file=AsyncMock(return_value=n))
-    story = g.channels[-1]; g.filesize_limit = 100; story.msgs = [N(author=N(id=99, bot=False), components=[], attachments=[fich(f"{i}.png") for i in range(8)] + [fich("banniere.png", 9000), fich("v.mp4", t="video/mp4"), fich("lourd.png", z=500)])]
+    story = g.channels[-2]; g.filesize_limit = 100; story.msgs = [N(author=N(id=99, bot=False), components=[], attachments=[fich(f"{i}.png") for i in range(8)] + [fich("banniere.png", 9000), fich("v.mp4", t="video/mp4"), fich("lourd.png", z=500)])]
     envoyer, recus = story.send, []
     async def send(view=None, files=(), silent=False, **k):
-        if view: m = await envoyer(view, files, silent=silent, **k); m.attachments = []; return m
+        if view: m = await envoyer(view=view, files=files, silent=silent, **k); m.attachments = []; return m
         recus.append(files); story.msgs.append(N(author=N(id=MOI, bot=True), components=[], attachments=[N(filename=f) for f in files]))
     story.send = send
     e = N(user=N(id=MOI), get_channel=lambda i: next(s for s in g.channels if s.id == i))
     await p.tenir(e); await p.tenir(e)  # rejoué : pas de doublon
-    assert [len(s.msgs) for s in g.channels] == [1, 1, 1, 1, 1, 4] and not any(s.msgs[0].edit.called for s in g.channels[:-1])
+    assert [len(s.msgs) for s in g.channels] == [1, 1, 1, 1, 1, 4, 1] and not any(s.msgs[0].edit.called for s in g.channels if s is not story)
     assert recus == [[f"{i}.png" for i in range(6)], ["6.png", "7.png"]] and "TA STORY" in str(story.msgs[1].components[0].to_dict())  # chaque image une fois, sous la bannière
     par, qui, *_ = [str(s.msgs[0].components[0].to_dict()) for s in g.channels[:2]]
     assert "prime_inviter" in par and "0,10 $" in par and "avoir passé ton entretien" in par and "prime_parrain'" in qui and "prime_parrain_personne" in qui

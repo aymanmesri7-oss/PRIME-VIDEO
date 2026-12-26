@@ -11,13 +11,13 @@ import rangs
 import subs
 
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
-SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami", "champion": "Champion", "roue": "La roue", "challenge": "Challenge",
+SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami", "champion": "Champion", "roue": "La roue", "challenge": "Challenge", "』lien": "Texte lien",
           **{salon: f"Étape {i}" for i, salon in enumerate(messages.ETAPES, 1)}}
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
 ESTELLE = {1586374815999070208: "Parrainage (dorée)", 1586378355492786328: "Qui t'a invité", 1586378099145187471: "Les parrainages",
-           1579223206781386832: "Flex", 1578497022544191629: "Vidéos gagnantes", 1573994663399137330: "Story"}  # salons tenus par Estelle, par numéro : Ayman peut les renommer
+           1579223206781386832: "Flex", 1578497022544191629: "Vidéos gagnantes", 1573994663399137330: "Story", 1579234484618797108: "Suggestions"}  # salons tenus par Estelle, par numéro : Ayman peut les renommer
 STORY = 1573994663399137330
 INVITATION = "https://discord.gg/RdkKa3yHB"
 
@@ -204,6 +204,11 @@ async def _installer(prime, guild):
             miens = await trouves(salon, prime.user.id, marque)
             if modele:
                 await poster(salon, modele, miens[0] if miens else None)
+                if modele == "Texte lien":
+                    deja = {m.content async for m in salon.history(limit=200) if m.author.id == prime.user.id}
+                    for texte in messages.TEXTES_LIEN:
+                        if texte not in deja:
+                            await salon.send(texte, silent=True)
             elif not miens:
                 if (reponse := await rangs.publier(guild)).startswith("❌"):
                     bilan.append(reponse)
