@@ -45,12 +45,13 @@ async def destination(deja, colle=""):
         return DESTINATION
     try:
         suivis = (await subs.liens_suivi())[1]
-    except subs.Erreur as ex:
-        raise Erreur(str(ex))
+    except subs.Erreur as ex:  # Infloww en panne ou essai terminé : on peut quand même créer des liens
+        print("Infloww:", ex)
+        return DESTINATION
     pris = {code(l.get("destination")) for l in deja}
     libres = [l for l in suivis if STOCK.fullmatch((l.get("name") or "").strip()) and l["adresse"] and code(l["adresse"]) not in pris]
     if not libres:
-        raise Erreur("Il manque son lien OnlyFans. Dans Infloww : **Growth**, **Tracking Links**, **Create link**, copie le lien, puis recommence et colle-le dans la 2e case.")
+        return DESTINATION  # comme avant : le lien commun, la réponse prévient que les subs ne sont pas comptés
     return min(libres, key=lambda l: int(re.search(r"\d+", l["name"])[0]))["adresse"]
 
 async def tous():
@@ -97,7 +98,7 @@ async def reponse(saisie, colle=""):
     except Erreur as ex:
         return f"❌ {ex}"
     nom = discord.utils.escape_markdown(lien["name"] or lien["alias"])
-    return f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.") + ("\n❌ Il mène encore au lien commun : ses subs ne sont pas comptés. Supprime-le dans PRIME Link, puis recrée-le ici." if not nouveau and os.environ.get("INFLOWW_TOKEN") and code(lien.get("destination")) == code(DESTINATION) else "")
+    return f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.") + ("\n-# Lien OnlyFans commun : ses subs ne sont pas comptés à part." if os.environ.get("INFLOWW_TOKEN") and code(lien.get("destination")) == code(DESTINATION) else "")
 
 async def admin(it):
     if it.permissions.administrator:
@@ -118,7 +119,7 @@ def qui(guild, saisie):
 
 class Formulaire(discord.ui.Modal, title="Créer un lien"):
     pseudo = discord.ui.TextInput(label="Colle le pseudo du VA", max_length=33)
-    onlyfans = discord.ui.TextInput(label="Colle son lien OnlyFans (créé dans Infloww)", placeholder="https://onlyfans.com/stellaaprivate/c3", required=False, max_length=200)
+    onlyfans = discord.ui.TextInput(label="Son lien OnlyFans (facultatif)", placeholder="https://onlyfans.com/stellaaprivate/c3", required=False, max_length=200)
 
     async def on_submit(self, it: discord.Interaction):
         if await admin(it):
