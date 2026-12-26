@@ -2,6 +2,7 @@
 import asyncio, re
 import discord
 from discord import app_commands
+import arrivee
 import liens
 import messages
 import rangs
@@ -20,8 +21,10 @@ class BoutonInviter(discord.ui.Button):
         await it.response.send_message(INVITATION, ephemeral=True, suppress_embeds=True)
 
 class Prime(discord.Client):
-    def __init__(self, estelle):
-        super().__init__(intents=discord.Intents.default())
+    def __init__(self, estelle, membres=True):
+        intents = discord.Intents.default()
+        intents.members = membres  # à activer aussi sur discord.com/developers, sinon Discord refuse la connexion
+        super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
         self.estelle = estelle
 
@@ -34,6 +37,13 @@ class Prime(discord.Client):
         await self.estelle.wait_until_ready()
         if guild := self.get_guild(rangs.SERVEUR_ID):
             print("PRIME:", await installer(self, guild))
+
+    async def on_member_join(self, va):
+        await arrivee.accueillir(va)
+
+    async def on_raw_member_remove(self, depart):
+        if guild := self.get_guild(depart.guild_id):
+            await arrivee.depart(guild, depart.user.id)
 
 def titre(texte):
     """« ## :emoji: CHAQUE SUB » -> « CHAQUE SUB » : sert à reconnaître un message déjà posté."""

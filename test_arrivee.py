@@ -1,0 +1,71 @@
+"""python test_arrivee.py : arrivée et départ d'un VA, sans se connecter à Discord."""
+import asyncio
+from types import SimpleNamespace as N
+from unittest.mock import AsyncMock, MagicMock
+import discord, arrivee as a, bureau, liens, main, prime, rangs
+
+b_poster = bureau.poster = AsyncMock(return_value=True); bureau.ma_video = AsyncMock(return_value=("video.mp4", b"x")); bureau.carte = AsyncMock(return_value=b"img")
+bureau.estelle = N(get_guild=lambda i: g)
+perms = lambda adm=False: N(administrator=adm)
+role = lambda i, nom, pos, adm=False: N(id=i, name=nom, position=pos, managed=False, permissions=perms(adm), members=[])
+refus = discord.HTTPException(MagicMock(status=403, reason=""), "x")
+
+class VA(N):
+    __hash__ = object.__hash__
+
+def serveur():
+    global g
+    g = MagicMock(); g.id = rangs.SERVEUR_ID; g.emojis = []; g.categories = []
+    g.default_role = MagicMock(spec=discord.Role, id=1); g.me = VA(id=50, bot=True)
+    g.text_channels = []; g.channels = g.text_channels; g.gens = {bureau.MANAGER_ID: VA(id=bureau.MANAGER_ID, bot=False), 50: g.me}
+    g.get_member = g.gens.get
+    async def fm(i): return g.gens[i]
+    g.fetch_member = fm
+    g.roles = [role(5, "MANAGER VA", 9), role(6, "🌱・VA", 2), role(7, "CEO VA", 1, True), role(8, "NOUVEAU", 1)]
+    async def cat(nom):
+        c = N(name=nom, channels=[]); g.categories.append(c); return c
+    g.create_category = AsyncMock(side_effect=cat)
+    async def salon(nom, category=None, overwrites=None):
+        s = N(id=len(g.text_channels) + 100, name=nom, position=len(g.text_channels), category=category, overwrites=overwrites or {}, mention=f"<#{nom}>", guild=g, send=AsyncMock(), delete=AsyncMock())
+        if category: category.channels.append(s)
+        g.text_channels.append(s); return s
+    g.create_text_channel = AsyncMock(side_effect=salon); return g
+
+def va(i, nom, bot=False):
+    v = VA(id=i, name=nom, display_name=nom, bot=bot, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
+
+async def test():
+    g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON)
+    k = va(3, "Koffi")
+    await asyncio.gather(a.accueillir(k), a.accueillir(k))  # deux signaux pour la même arrivée : un seul bureau
+    s, = [s for s in g.text_channels if s.name.startswith("🏠")]
+    assert s.name == "🏠・koffi" and s.category.name == a.CATEGORIE and s.overwrites[g.default_role].view_channel is False and s.overwrites[k].send_messages and len(s.overwrites) == 4
+    assert k.add_roles.call_args.args[0].id == 6 and b_poster.await_args.kwargs == {"prevenir": True}  # le rôle VA simple, pas manager ni admin
+    bienvenue.send.assert_awaited_once(); vue = str(bienvenue.send.call_args.kwargs["view"].to_components()); assert "<@3>" in vue and s.mention in vue
+    k2 = va(4, "Koffi"); await a.accueillir(k2); assert a.bureau_de(g, 4) is not s  # même prénom : son propre bureau
+    for i in range(10, 29): await a.accueillir(va(i, f"v{i}"))
+    assert [len(c.channels) for c in g.categories] == [20, 1] and g.categories[1].name.endswith(" 2")
+    n = len(g.text_channels); await a.accueillir(va(60, "bot", True)); autre = va(61, "x"); autre.guild = N(id=9); await a.accueillir(autre); assert len(g.text_channels) == n
+    # départs
+    await a.depart(g, 3); s.delete.assert_awaited_once(); a.bureau_de(g, 4).delete.assert_not_called()
+    a.bureau_de(g, 4).overwrites[k] = 0; await a.depart(g, 4); a.bureau_de(g, 4).delete.assert_not_called()  # un autre humain est dedans
+    await a.depart(g, bureau.MANAGER_ID); await a.depart(g, 999); assert sum(x.delete.await_count for x in g.text_channels) == 1
+    # permissions manquantes : les admins sont prévenus, le reste continue
+    admin.send.reset_mock(); z = va(70, "Zoe"); z.add_roles.side_effect = refus; await a.accueillir(z); assert "Rôle" in admin.send.call_args.args[0] and a.bureau_de(g, 70)
+    g.create_text_channel.side_effect = refus; await a.accueillir(va(71, "Lea")); assert "Gérer les salons" in admin.send.call_args.args[0]
+    # /bureaux rattrape ceux qui n'ont pas de bureau, sans annonce
+    g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
+    bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
+asyncio.run(test()); print("test ok")
+
+# Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint
+async def sans_reglage():
+    essais = []
+    async def start(self, token):
+        essais.append(self.intents.members)
+        if self.intents.members: raise discord.PrivilegedIntentsRequired(None)
+    prime.Prime.start = start; main.PRIME_TOKEN = "x"; main.os.environ["DISCORD_TOKEN"] = "x"
+    async def estelle(_): await asyncio.sleep(.05)
+    main.bot.start = estelle; main.prime.secours = AsyncMock()
+    await main.lancer(); assert essais == [True, False]; main.prime.secours.assert_not_called()
+asyncio.run(sans_reglage()); print("réglage ok")

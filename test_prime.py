@@ -53,7 +53,7 @@ async def test():
     async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")
     g.channels[0].send = refus
     assert "❌" in await p.installer(bots, g) and not grille.delete.called
-    assert {c.name for c in v.bot.tree.get_commands()} == {"envoyer", "rangs", "installer_video", "installer_liens", "bureaux", "rangs"}
+    assert {c.name for c in v.bot.tree.get_commands()} == {"envoyer", "rangs", "installer_video", "installer_liens", "rangs", "bureaux"}
     q = p.Prime(v.bot)
     for c in (v.envoyer, v.commande_rangs, v.installer_prime): q.tree.add_command(c)
     assert len(q.tree.get_commands()) == 3 and len(v.bot.tree.get_commands()) == 5

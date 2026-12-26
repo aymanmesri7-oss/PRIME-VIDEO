@@ -1,0 +1,115 @@
+"""PRIME accueille les VA sur PRIME | INSTAGRAM : rôle, bureau 🏠, message dans « bienvenue ». Il supprime le bureau de ceux qui partent."""
+import asyncio, io, re, unicodedata
+import discord
+import bureau
+import liens
+import messages
+import rangs
+
+PAR_CATEGORIE = 20
+CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bureau n'existe encore
+IMAGE = "arrivee.webp"
+TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Entretien réussi, tu fais partie de l'équipe !**\n---\n:prime_fleche: Ton bureau : {bureau}"
+REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
+verrou = asyncio.Lock()  # deux arrivées en même temps : un bureau chacun
+
+def bureau_de(guild, id_va):
+    """On reconnaît un bureau à ses accès : deux VA peuvent avoir le même prénom."""
+    return next((s for s in guild.text_channels if s.name.startswith(("🏠", "📸")) and any(c.id == id_va for c in s.overwrites)), None)
+
+def role_va(guild):
+    """Le rôle VA simple : le plus bas, jamais un rôle admin ni celui d'un bot (« Manager VA » existe peut-être aussi)."""
+    noms = [r for r in guild.roles if not r.managed and not r.permissions.administrator and re.search(r"(?<![A-Z])VAS?(?![A-Z])", unicodedata.normalize("NFKC", r.name).upper())]
+    return min(noms, key=lambda r: r.position, default=None)
+
+async def categorie(guild):
+    """La première catégorie de bureaux qui a de la place, sinon une nouvelle."""
+    deja = []
+    for s in sorted(guild.text_channels, key=lambda s: s.position):
+        if s.name.startswith(("🏠", "📸")) and s.category and s.category not in deja:
+            deja.append(s.category)
+    for c in deja:
+        if len(c.channels) < PAR_CATEGORIE:
+            return c
+    if not deja:
+        return await guild.create_category(CATEGORIE)
+    return await guild.create_category(f"{deja[0].name} {len(deja) + 1}"[:100])
+
+async def creer(va):
+    """-> (bureau, nouveau). va et bureau sont vus par PRIME."""
+    async with verrou:
+        guild = va.guild
+        if salon := bureau_de(guild, va.id):
+            return salon, False
+        voir = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, attach_files=True)
+        acces = {guild.default_role: discord.PermissionOverwrite(view_channel=False), va: voir, guild.me: voir}
+        try:
+            acces[await guild.fetch_member(bureau.MANAGER_ID)] = voir
+        except discord.HTTPException:
+            pass
+        return await guild.create_text_channel(bureau.nom_bureau(va), category=await categorie(guild), overwrites=acces), True
+
+async def alerter(guild, texte):
+    """Un souci se dit dans le salon des admins, pas seulement dans les logs."""
+    print("Arrivée:", texte)
+    if salon := messages.trouver(guild, liens.SALON):
+        try:
+            await salon.send(texte, allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            pass
+
+async def accueillir(va, annoncer=True):
+    """-> True si le bureau vient d'être créé."""
+    if va.bot or va.guild.id != rangs.SERVEUR_ID:
+        return False
+    guild = va.guild
+    try:
+        salon, nouveau = await creer(va)
+    except discord.HTTPException as ex:
+        await alerter(guild, f"❌ Bureau de {va.mention} pas créé ({ex}). Donne à PRIME la permission « Gérer les salons », puis tape /bureaux.")
+        return False
+    if not nouveau:
+        return False
+    if role := role_va(guild):
+        try:
+            await va.add_roles(role)
+        except discord.HTTPException:
+            await alerter(guild, f"❌ Rôle {role.name} pas donné à {va.mention}. Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
+    else:
+        await alerter(guild, f"❌ Pas de rôle « VA » trouvé pour {va.mention}.")
+    try:
+        vu = bureau.estelle.get_guild(guild.id) if bureau.estelle else None
+        await bureau.poster(salon, await bureau.ma_video(vu) if vu else None, prevenir=True)
+    except discord.HTTPException as ex:
+        await alerter(guild, f"❌ Message d'accueil pas envoyé dans {salon.mention} ({ex}). Tape /bureaux pour réessayer.")
+    if annoncer and (place := messages.trouver(guild, "bienvenue")):
+        try:
+            image = await bureau.carte(va, bureau.ARRIVEE)
+            b = messages.Brouillon(place, messages.ROUGE, (IMAGE, image), TEXTE.format(va=va.mention, bureau=salon.mention))
+            await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+        except discord.HTTPException as ex:
+            await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans {place.mention}.")
+    return True
+
+async def rattraper(guild):
+    """/bureaux : crée le bureau des VA qui n'en ont pas. -> nombre créé"""
+    guild = bureau.parleur.get_guild(guild.id) if bureau.parleur else None
+    role = guild and role_va(guild)
+    if not role or guild.id != rangs.SERVEUR_ID:
+        return 0
+    return sum([await accueillir(va, annoncer=False) for va in list(role.members) if not va.guild_permissions.administrator])
+
+async def depart(guild, id_va):
+    """Le VA est parti : son bureau aussi. Un bureau avec un autre humain dedans (hors MZ) reste."""
+    if guild.id != rangs.SERVEUR_ID or id_va == bureau.MANAGER_ID or not (salon := bureau_de(guild, id_va)):
+        return
+    for cible in salon.overwrites:
+        if isinstance(cible, discord.Role) or getattr(cible, "type", None) is discord.Role or cible.id in (id_va, bureau.MANAGER_ID):
+            continue
+        m = guild.get_member(cible.id)
+        if not m or not m.bot:
+            return
+    try:
+        await salon.delete(reason="Le VA a quitté le serveur")
+    except discord.HTTPException as ex:
+        await alerter(guild, f"❌ {salon.mention} pas supprimé alors que son VA est parti ({ex}).")

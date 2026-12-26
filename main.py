@@ -1,6 +1,7 @@
 import asyncio, os, json, random, sys
 import discord
 from discord import app_commands
+import arrivee
 import bureau
 import liens
 import messages
@@ -114,12 +115,13 @@ class Bot(discord.Client):
         self.vocal = vocal.boucle(self)
         self.vocal.start()
 
-    async def on_guild_channel_create(self, salon):
-        await bureau.nouveau(salon)
+    async def on_message(self, m):  # secours : le message « X vient d'arriver » de Discord, si PRIME n'a pas le droit de voir les arrivées
+        if m.type is discord.MessageType.new_member and bureau.parleur and not bureau.parleur.intents.members and (g := bureau.parleur.get_guild(m.guild.id)):
+            await arrivee.accueillir(await g.fetch_member(m.author.id))
 
-bot = Bot()
+bot = bureau.estelle = Bot()
 
-@bot.tree.command(name="bureaux", description="Met le message d'accueil et ta vidéo à jour dans tous les bureaux")
+@app_commands.command(name="bureaux", description="Met le message d'accueil et ta vidéo à jour dans tous les bureaux")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
 async def commande_bureaux(it: discord.Interaction):
@@ -173,17 +175,24 @@ PRIME_TOKEN = os.environ.get("PRIME_TOKEN", "").strip()
 bot.tree.add_command(envoyer)
 if not PRIME_TOKEN:
     bot.tree.add_command(commande_rangs)  # sans PRIME, Estelle garde les rangs
+    bot.tree.add_command(commande_bureaux)
 
 async def lancer():
     discord.utils.setup_logging()
     async def allumer_prime():
         try:
-            async with prime.Prime(bot) as p:
-                bureau.parleur = p
-                for c in (envoyer, commande_rangs, installer_prime):
-                    p.tree.add_command(c)
-                await p.start(PRIME_TOKEN)
+            for membres in (True, False):
+                try:
+                    async with prime.Prime(bot, membres) as p:
+                        bureau.parleur = p
+                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux):
+                            p.tree.add_command(c)
+                        await p.start(PRIME_TOKEN)
+                    break
+                except discord.PrivilegedIntentsRequired:
+                    print("PRIME redémarre sans voir les arrivées." + arrivee.REGLAGE)
         except Exception as ex:  # mauvais token : Estelle continue sans lui
+            bureau.parleur = None
             print("PRIME ne démarre pas:", type(ex).__name__, ex)
             await prime.secours(bot)
     async with bot, asyncio.TaskGroup() as g:
