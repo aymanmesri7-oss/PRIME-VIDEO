@@ -1,11 +1,13 @@
 """« VOIR MES SUBS » : chaque VA voit ses abonnés (lus dans Infloww) et sa paie. Son lien de suivi OnlyFans porte son nom d'utilisateur Discord."""
-import asyncio, os, time
+import asyncio, io, os, re, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import aiohttp
 import discord
+import bureau
+import carte_subs
 import liens
-import messages
+import rangs
 
 URL = os.environ.get("INFLOWW_URL", "https://openapi.infloww.com/v1").rstrip("/")
 PARIS = ZoneInfo("Europe/Paris")
@@ -25,7 +27,7 @@ def prix(n):
     return next(c for seuil, c in PALIERS if n >= seuil)
 
 def dollars(centimes):
-    return f"{centimes // 100}" + (f",{centimes % 100:02}" if centimes % 100 else "") + " $"
+    return carte_subs.nombre(centimes // 100) + (f",{centimes % 100:02}" if centimes % 100 else "") + " $"
 
 def saison(maintenant=None):
     """-> (début, fin) de la quinzaine en cours, ou None tant que SAISON_DEBUT (AAAA-MM-JJ) n'est pas réglé ou atteint."""
@@ -107,7 +109,7 @@ def nom(lien):
     return (lien.get("name") or "").strip().removeprefix("@").lower()
 
 async def compter(pseudo, periode):
-    """-> nombre de subs du VA sur la période (tous si None), ou None s'il n'a pas de lien."""
+    """-> dates des subs du VA sur la période (tous si None), ou None s'il n'a pas de lien."""
     siens = [l for l in (await liens_suivi())[1] if nom(l) == pseudo.lower()]
     if not siens:
         return None
@@ -116,32 +118,37 @@ async def compter(pseudo, periode):
             return [f for l in siens for f in await lire(s, "linkfans", creatorId=l["creatorId"], linkType="TRACKING", linkId=l["id"])]
     fans = await garder(f"fans {pseudo.lower()}", lecture)
     # un fan parti puis revenu peut apparaître deux fois : il compte une fois
-    return len({f["fanId"] for f in fans if not periode or periode[0] <= date(f["subscribedTime"]) < periode[1]})
+    dates = {f["fanId"]: date(f["subscribedTime"]) for f in fans if not periode or periode[0] <= date(f["subscribedTime"]) < periode[1]}
+    return list(dates.values())
 
-def texte(n, periode):
-    p = prix(n)
-    t = f"## :prime_courbe: {n} SUB{'S' * (n > 1)}\n"
-    t += f"Du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}\n" if periode else "Depuis la création de ton lien\n"
-    t += f"---\n### :prime_argent: TA PAIE POUR L'INSTANT : {dollars(n * p)}\n{n} × {dollars(p)}\n---\n"
-    if suivant := next(((s, c) for s, c in reversed(PALIERS) if s > n), None):
-        seuil, c = suivant
-        t += f":prime_fleche: **Encore {seuil - n} sub{'s' * (seuil - n > 1)}** et chaque sub passe à **{dollars(c)}**.\n:prime_diamant: À {seuil} subs, tu touches **{dollars(seuil * c)}** !"
-    else:
-        t += ":prime_diamant: **Tu es au palier maximum. Continue comme ça !**"
-    return t + "\n-# Un nouveau sub peut mettre quelques heures à s'afficher."
+def rang(guild, n):
+    """-> le plus haut rang atteint avec n subs. Le nombre demandé est lu dans le nom du rôle (« OR III | 600 subs »)."""
+    for badge, role_id in rangs.RANGS:  # du plus haut au plus bas
+        role = guild.get_role(role_id)
+        demande = role and re.search(r"(\d+) subs", role.name)
+        if demande and n >= int(demande[1]):
+            return badge
 
 async def montrer(it):
     await it.response.defer(ephemeral=True, thinking=True)
     try:
         periode = saison()
-        n = await compter(it.user.name, periode)
+        dates = await compter(it.user.name, periode)
+        if dates is not None:
+            n, jour = len(dates), datetime.now(PARIS).date()
+            try:
+                photo = await it.user.display_avatar.replace(size=256, static_format="png", format="png").read()
+            except discord.HTTPException:  # photo introuvable : sa première lettre à la place
+                photo = None
+            image = await asyncio.to_thread(carte_subs.dessiner, bureau.prenom(it.user.display_name, it.user.name).title(), photo, rang(it.guild, n), n,
+                                            sum(d.astimezone(PARIS).date() == jour for d in dates), PALIERS, dollars)
     except Exception as ex:  # le VA n'a pas à voir le détail, l'admin a /infloww
         print("Infloww:", repr(ex))
         return await it.followup.send("❌ Petit souci, réessaie dans quelques minutes.", ephemeral=True)
-    if n is None:
+    if dates is None:
         return await it.followup.send("⏳ Ton lien n'est pas encore relié. Écris-le dans ton bureau, on s'en occupe.", ephemeral=True)
-    vue = messages.Brouillon(it.channel, messages.ROUGE, None, texte(n, periode)).message()
-    await it.followup.send(view=vue, ephemeral=True)
+    quand = f"Du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}. " if periode else ""
+    await it.followup.send(f"-# {quand}Un nouveau sub peut mettre quelques heures à s'afficher.", file=discord.File(io.BytesIO(image), "mes_subs.webp"), ephemeral=True)
 
 async def etat(it):
     """/infloww (admins) : la connexion marche-t-elle, et quels liens sont reliés à qui ?"""
