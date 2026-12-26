@@ -36,6 +36,20 @@ Chaque abonné qui passe par **ton lien** compte pour toi.
 De **0,50 $** à **1,00 $** par sub.
 ---
 :prime_feu: **Suis tes abonnés et monte de palier !**"""),
+    "Inviter un ami": (ROUGE, "ami.webp", """## :prime_cadeau: TON AMI BOSSE, TU GAGNES
+:prime_un: Envoie-lui **ce lien** :
+```
+https://discord.gg/RdkKa3yHB
+```
+:prime_deux: Il rejoint le Discord et passe **son entretien**
+:prime_trois: À l'entretien, il donne **ton pseudo**
+---
+### :prime_argent: CE QUE TU GAGNES
+**Il rejoint = 0,10 $**
+**Il travaille et fait des subs = 1 $**
+---
+:prime_feu: **Plus tu invites, plus tu gagnes !**
+-# 18 ans minimum."""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
@@ -98,7 +112,7 @@ VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"}  # tout en bas du cadre
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}
 SECOURS |= {n.replace("prime_", "or_"): e for n, e in SECOURS.items()}  # mêmes emojis en doré
-SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗"}  # seulement en rouge
+SECOURS |= {"prime_video": "🎬", "prime_feu": "🔥", "prime_un": "1️⃣", "prime_deux": "2️⃣", "prime_trois": "3️⃣", "prime_trophee": "🏆", "prime_eclair": "⚡", "prime_chrono": "⏱️", "prime_lien": "🔗", "prime_cadeau": "🎁", "prime_argent": "💵"}  # seulement en rouge
 
 async def charger_emojis(client):
     """Donne au bot les emojis de images/emojis : ils marchent sur tous les serveurs, sans Nitro."""

@@ -174,9 +174,12 @@ async def lancer():
                 await p.start(PRIME_TOKEN)
         except Exception as ex:  # mauvais token : Estelle continue sans lui
             print("PRIME ne démarre pas:", type(ex).__name__, ex)
+            await prime.secours(bot)
     async with bot, asyncio.TaskGroup() as g:
         if PRIME_TOKEN:
             g.create_task(allumer_prime())
+        else:
+            g.create_task(prime.secours(bot))
         await bot.start(os.environ["DISCORD_TOKEN"])
 
 if __name__ == "__main__":

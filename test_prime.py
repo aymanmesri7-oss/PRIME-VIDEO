@@ -29,13 +29,17 @@ def monde():
 
 async def test():
     g, vieux, bots = monde()
-    grille = vieux(g.channels[0], messages.GRILLE); rang = vieux(g.channels[3], "## Obtiens ton rang")
+    grille = vieux(g.channels[0], messages.GRILLE); rang = vieux(g.channels[4], "## Obtiens ton rang")
     humain, autre = vieux(g.channels[0], messages.GRILLE, 99), vieux(g.channels[0], "## Autre chose")
-    assert (await p.installer(bots, g)).count("✅") == 4
+    assert (await p.installer(bots, g)).count("✅") == 5
     assert grille.delete.called and rang.delete.called and not humain.delete.called and not autre.delete.called
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1]
+    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]
     await p.installer(bots, g)
-    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1]  # rejoué : pas de doublon
+    assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]  # rejoué : pas de doublon
+    # sans PRIME : Estelle poste l'invitation une fois, puis PRIME la reprend
+    g, vieux, bots = monde(); e = N(wait_until_ready=AsyncMock(), get_guild=lambda i: g)
+    await p.secours(e); await p.secours(e)
+    ami = g.channels[3]; assert len(ami.msgs) == 1 and "discord.gg/RdkKa3yHB" in str(ami.msgs[0].components[0].to_dict())
     # envoi refusé : Estelle garde son message
     g, vieux, bots = monde(); grille = vieux(g.channels[0], messages.GRILLE)
     async def refus(**_): raise discord.HTTPException(MagicMock(status=403, reason=""), "x")
@@ -55,6 +59,8 @@ async def panne():
     v.bot.start = estelle; v.PRIME_TOKEN = "faux"
     p.Prime.start = AsyncMock(side_effect=discord.LoginFailure("token refusé"))
     v.os.environ["DISCORD_TOKEN"] = "x"
+    p.secours = AsyncMock()
     await v.lancer()
+    p.secours.assert_awaited_once()
     assert vus == ["estelle finie"] and p.Prime.start.await_count == 1
 asyncio.run(panne()); print("panne ok")
