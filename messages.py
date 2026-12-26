@@ -46,7 +46,8 @@ https://discord.gg/RdkKa3yHB
 **Il rejoint = 0,10 $**
 **Il travaille et fait des subs = 1 $**
 ---
-:prime_feu: **Plus tu invites, plus tu gagnes !**"""),
+### :prime_feu: PAS DE LIMITE !
+**Invite le plus de monde possible. Plus tu invites, plus tu gagnes !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous
