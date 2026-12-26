@@ -65,7 +65,7 @@ async def test():
     recu = p.contenu([n.components[0].to_dict()]); assert recu == [x.replace(":111>", ":222>") for x in p.contenu([cad])] and "modifié" in str(recu) and ":222>" in str(recu)
     assert "rien" in await p.reprendre(bots, *p.PRESENTATION) and s.msgs == [n]  # rejoué : rien ne bouge
     # Estelle tient les salons dorés du recrutement
-    g, vieux, bots = monde(); g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[]) for i, n in enumerate([*p.RECRUTEMENT, "instagram"])]
+    g, vieux, bots = monde(); g.channels = [Salon(id=i, name=f"『x』{n}", mention=f"<#{i}>", guild=g, msgs=[]) for i, n in enumerate(["inviter-un-ami", "instagram"])]; g.get_channel = lambda i: g.channels[0] if i in p.RECRUTEMENT else None
     e = N(user=N(id=MOI), get_guild=lambda i: g if i == p.arrivee.RECRUTEMENT_ID else None)
     await p.recrutement(e); await p.recrutement(e)  # rejoué : pas de doublon
     assert [len(s.msgs) for s in g.channels] == [1, 0] and not any(s.msgs[0].edit.called for s in g.channels[:1])
