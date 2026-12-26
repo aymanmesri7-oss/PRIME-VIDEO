@@ -152,16 +152,25 @@ async def souhaiter(va, parrain, ancien=None):
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
     return place
 
-async def simuler(it):
-    """/simuler_bienvenue : le message que verrait un nouveau, montré seulement à l'admin."""
+async def commande(it, membre):
+    """/bienvenue : envoie pour de vrai la bienvenue d'un membre, visible par tout le monde."""
     if not await liens.admin(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
-    b = await (message_recrue(it.user, it.channel) if it.guild_id == RECRUTEMENT_ID else message_equipe(it.user, it.channel, it.user))
-    await it.followup.send(view=b.message(), files=b.fichiers(), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+    try:
+        if it.guild_id == RECRUTEMENT_ID:
+            place = await bienvenue(membre)
+        elif it.guild_id == rangs.SERVEUR_ID:
+            place = await souhaiter(membre, None)
+        else:
+            place = None
+    except discord.HTTPException as ex:
+        print("Bienvenue:", repr(ex))
+        place = None
+    await it.followup.send(f"✅ Envoyé : {place.mention}" if place else "❌ Pas envoyé. PRIME doit pouvoir écrire dans « bienvenue ».", ephemeral=True)
 
 async def bienvenue(va):
-    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée et la vidéo dans « bienvenue »."""
+    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée et la vidéo dans « bienvenue ». -> salon, ou None"""
     if va.bot:
         return
     if not (place := messages.trouver(va.guild, "bienvenue")):
@@ -169,6 +178,7 @@ async def bienvenue(va):
     try:
         b = await message_recrue(va, place)
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+        return place
     except discord.HTTPException as ex:
         print("Bienvenue:", repr(ex))
 

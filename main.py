@@ -135,11 +135,12 @@ bot = bureau.estelle = Bot()
 async def commande_bureaux(it: discord.Interaction):
     await bureau.commande(it)
 
-@app_commands.command(name="simuler_bienvenue", description="Montre le message de bienvenue d'un nouveau (toi seul le vois)")
+@app_commands.command(name="bienvenue", description="Envoie la bienvenue d'un membre dans le salon, tout le monde la voit")
+@app_commands.describe(membre="Qui accueillir (sinon : toi)")
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()
-async def simuler_bienvenue(it: discord.Interaction):
-    await arrivee.simuler(it)
+async def commande_bienvenue(it: discord.Interaction, membre: discord.Member | None = None):
+    await arrivee.commande(it, membre or it.user)
 
 @bot.tree.command(name="installer_video", description="Poste le panneau vidéo dans ce salon")
 @app_commands.default_permissions(administrator=True)
@@ -199,7 +200,7 @@ async def lancer():
                 try:
                     async with prime.Prime(bot, membres) as p:
                         bureau.parleur = p
-                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux, simuler_bienvenue):
+                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux, commande_bienvenue):
                             p.tree.add_command(c)
                         await p.start(PRIME_TOKEN)
                     break

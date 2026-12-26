@@ -87,8 +87,10 @@ async def test():
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
     assert len(rec.text_channels) == 2 and not w.add_roles.called
     assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
-    it = N(user=w, channel=pl, guild=rec, guild_id=rec.id, permissions=perms(True), response=AsyncMock(), followup=AsyncMock()); pl.send.reset_mock()
-    await a.simuler(it); assert it.followup.send.call_args.kwargs["ephemeral"] and "BIENVENUE <@80>" in str(it.followup.send.call_args.kwargs["view"].to_components()); pl.send.assert_not_called()
+    for srv in (a.RECRUTEMENT_ID, rangs.SERVEUR_ID):  # /bienvenue : un vrai message dans le salon
+        rec.id = srv; bureau.parleur = N(get_guild=lambda i: rec); pl.send.reset_mock(); it = N(user=w, guild=rec, guild_id=srv, permissions=perms(True), response=AsyncMock(), followup=AsyncMock())
+        await a.commande(it, w); pl.send.assert_awaited_once(); assert "BIENVENUE <@80>" in str(pl.send.call_args.kwargs["view"].to_components()) and "✅" in it.followup.send.call_args.args[0]
+    pl.send.side_effect = refus; await a.commande(it, w); assert "❌" in it.followup.send.call_args.args[0]
 asyncio.run(test()); print("test ok")
 
 # Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint
