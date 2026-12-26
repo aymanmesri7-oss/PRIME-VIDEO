@@ -1,0 +1,173 @@
+"""« VOIR MES SUBS » : chaque VA voit ses abonnés (lus dans Infloww) et sa paie. Son lien de suivi OnlyFans porte son nom d'utilisateur Discord."""
+import asyncio, os, time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+import aiohttp
+import discord
+import liens
+import messages
+
+URL = os.environ.get("INFLOWW_URL", "https://openapi.infloww.com/v1").rstrip("/")
+PARIS = ZoneInfo("Europe/Paris")
+DEPUIS = datetime(2026, 11, 1, tzinfo=timezone.utc)  # liens de suivi créés avant : ignorés
+QUINZAINE = timedelta(days=14)
+FRAICHEUR = 600  # secondes : 30 VA qui cliquent en même temps ne relancent pas 30 lectures
+PALIERS = [(1500, 100), (1000, 90), (800, 80), (700, 70), (500, 60), (0, 50)]  # (à partir de, centimes par sub), comme la grille de paie
+memoire, verrou = {}, asyncio.Lock()
+
+class Erreur(Exception):
+    """Message à montrer à un admin."""
+
+def cle():
+    return os.environ.get("INFLOWW_KEY", "").strip()
+
+def prix(n):
+    return next(c for seuil, c in PALIERS if n >= seuil)
+
+def dollars(centimes):
+    return f"{centimes // 100}" + (f",{centimes % 100:02}" if centimes % 100 else "") + " $"
+
+def saison(maintenant=None):
+    """-> (début, fin) de la quinzaine en cours, ou None tant que SAISON_DEBUT (AAAA-MM-JJ) n'est pas réglé ou atteint."""
+    if not (jour := os.environ.get("SAISON_DEBUT", "").strip()):
+        return None
+    maintenant = (maintenant or datetime.now(PARIS)).astimezone(PARIS).replace(tzinfo=None)
+    try:
+        depart = datetime.fromisoformat(jour).replace(tzinfo=None)
+    except ValueError:
+        raise Erreur("SAISON_DEBUT est mal écrit sur Railway. Il faut une date comme 2027-01-04.")
+    if maintenant < depart:
+        return None
+    debut = depart + (maintenant - depart) // QUINZAINE * QUINZAINE
+    return debut.replace(tzinfo=PARIS), (debut + QUINZAINE).replace(tzinfo=PARIS)
+
+def date(brut):
+    """Infloww écrit ses dates en millisecondes ou en texte, selon les cas."""
+    brut = str(brut)
+    if brut.isdigit():
+        return datetime.fromtimestamp(int(brut) / 1000, timezone.utc)
+    d = datetime.fromisoformat(brut.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+async def lire(session, chemin, **params):
+    """Toutes les pages d'une liste."""
+    trouve, cursor = [], None
+    while True:
+        async with session.get(f"{URL}/{chemin}", params={**params, "limit": 100, **({"cursor": cursor} if cursor else {})}) as r:
+            if r.status == 401:
+                raise Erreur("Clé Infloww refusée. Vérifie INFLOWW_KEY et INFLOWW_OID sur Railway.")
+            if r.status == 403:
+                raise Erreur("Infloww bloque le bot : mets la clé en « Unrestricted » et coche les deux cases « Tracking links ».")
+            if r.status == 429:
+                await asyncio.sleep(2)
+                continue
+            try:
+                corps = await r.json(content_type=None)
+            except ValueError:
+                corps = {}
+            if r.status != 200:
+                raise Erreur(f"Infloww a répondu une erreur {r.status} : {(corps or {}).get('errorMessage')}")
+        trouve += (corps.get("data") or {}).get("list") or []
+        suivant = corps.get("cursor")
+        if not corps.get("hasMore") or not suivant or suivant == cursor:
+            return trouve
+        cursor = suivant
+
+def ouvrir():
+    if not cle() or not os.environ.get("INFLOWW_OID", "").strip():
+        raise Erreur("Il manque INFLOWW_KEY ou INFLOWW_OID sur Railway.")
+    return aiohttp.ClientSession(headers={"Authorization": cle(), "x-oid": os.environ["INFLOWW_OID"].strip()}, timeout=aiohttp.ClientTimeout(total=60))
+
+async def garder(nom, lecture):
+    """Réponse de moins de 10 minutes : on ne redemande pas à Infloww."""
+    async with verrou:
+        if nom not in memoire or time.monotonic() - memoire[nom][0] > FRAICHEUR:
+            try:
+                memoire[nom] = time.monotonic(), await lecture()
+            except (aiohttp.ClientError, asyncio.TimeoutError) as ex:
+                raise Erreur(f"Infloww ne répond pas ({type(ex).__name__}).")
+        return memoire[nom][1]
+
+async def liens_suivi():
+    """-> (modèles connectés, liens de suivi)"""
+    async def lecture():
+        async with ouvrir() as s:
+            modeles, trouves, fin = await lire(s, "creators"), {}, datetime.now(timezone.utc)
+            for modele in modeles:
+                debut = DEPUIS
+                while debut < fin:  # 31 jours au plus par demande
+                    borne = min(debut + timedelta(days=30), fin)
+                    for l in await lire(s, "links", creatorId=modele["id"], linkType="TRACKING", startTime=int(debut.timestamp() * 1000), endTime=int(borne.timestamp() * 1000)):
+                        trouves[str(l["id"])] = {**l, "creatorId": modele["id"]}
+                    debut = borne
+            return modeles, list(trouves.values())
+    return await garder("liens", lecture)
+
+def nom(lien):
+    return (lien.get("name") or "").strip().removeprefix("@").lower()
+
+async def compter(pseudo, periode):
+    """-> nombre de subs du VA sur la période (tous si None), ou None s'il n'a pas de lien."""
+    siens = [l for l in (await liens_suivi())[1] if nom(l) == pseudo.lower()]
+    if not siens:
+        return None
+    async def lecture():
+        async with ouvrir() as s:
+            return [f for l in siens for f in await lire(s, "linkfans", creatorId=l["creatorId"], linkType="TRACKING", linkId=l["id"])]
+    fans = await garder(f"fans {pseudo.lower()}", lecture)
+    # un fan parti puis revenu peut apparaître deux fois : il compte une fois
+    return len({f["fanId"] for f in fans if not periode or periode[0] <= date(f["subscribedTime"]) < periode[1]})
+
+def texte(n, periode):
+    p = prix(n)
+    t = f"## :prime_courbe: {n} SUB{'S' * (n > 1)}\n"
+    t += f"Du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}\n" if periode else "Depuis la création de ton lien\n"
+    t += f"---\n### :prime_argent: TA PAIE POUR L'INSTANT : {dollars(n * p)}\n{n} × {dollars(p)}\n---\n"
+    if suivant := next(((s, c) for s, c in reversed(PALIERS) if s > n), None):
+        seuil, c = suivant
+        t += f":prime_fleche: **Encore {seuil - n} sub{'s' * (seuil - n > 1)}** et chaque sub passe à **{dollars(c)}**.\n:prime_diamant: À {seuil} subs, tu touches **{dollars(seuil * c)}** !"
+    else:
+        t += ":prime_diamant: **Tu es au palier maximum. Continue comme ça !**"
+    return t + "\n-# Un nouveau sub peut mettre quelques heures à s'afficher."
+
+async def montrer(it):
+    await it.response.defer(ephemeral=True, thinking=True)
+    try:
+        periode = saison()
+        n = await compter(it.user.name, periode)
+    except Exception as ex:  # le VA n'a pas à voir le détail, l'admin a /infloww
+        print("Infloww:", repr(ex))
+        return await it.followup.send("❌ Petit souci, réessaie dans quelques minutes.", ephemeral=True)
+    if n is None:
+        return await it.followup.send("⏳ Ton lien n'est pas encore relié. Écris-le dans ton bureau, on s'en occupe.", ephemeral=True)
+    vue = messages.Brouillon(it.channel, messages.ROUGE, None, texte(n, periode)).message()
+    await it.followup.send(view=vue, ephemeral=True)
+
+async def etat(it):
+    """/infloww (admins) : la connexion marche-t-elle, et quels liens sont reliés à qui ?"""
+    if not await liens.admin(it):
+        return
+    await it.response.defer(ephemeral=True, thinking=True)
+    memoire.clear()
+    try:
+        modeles, suivi = await liens_suivi()
+        periode = saison()
+    except Erreur as ex:
+        return await it.followup.send(f"❌ {ex}", ephemeral=True)
+    if not modeles:
+        return await it.followup.send("✅ La clé marche.\n❌ Mais aucun compte OnlyFans n'est connecté à Infloww.", ephemeral=True)
+    membres = {m.name.lower() for m in it.guild.members}
+    lignes = [f"✅ La clé marche. Compte connecté : **{', '.join(m.get('userName') or m.get('name') or '?' for m in modeles)}**",
+              f"📅 Quinzaine : du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}" if periode else "📅 Pas encore de date de saison : je compte tous les subs."]
+    for l in sorted(suivi, key=lambda l: -(l.get("subCount") or 0))[:40]:
+        lignes.append(f"{'✅' if nom(l) in membres else '⚠️'} `{l.get('name')}` : {l.get('subCount') or 0} subs" + ("" if nom(l) in membres else " (aucun membre avec ce nom d'utilisateur)"))
+    if not suivi:
+        lignes.append("❌ Aucun lien de suivi trouvé.")
+    await it.followup.send("\n".join(lignes)[:1990], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+class BoutonSubs(discord.ui.Button):
+    def __init__(self, emoji=None):
+        super().__init__(label="VOIR MES SUBS", style=discord.ButtonStyle.danger, custom_id="prime_subs", emoji=emoji)
+
+    async def callback(self, it):
+        await montrer(it)

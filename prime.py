@@ -7,6 +7,7 @@ import invitation
 import liens
 import messages
 import rangs
+import subs
 
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
 SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami"}
@@ -33,7 +34,7 @@ class Prime(discord.Client):
         self.estelle = estelle
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(BoutonInviter()))
+        self.add_view(discord.ui.View(timeout=None).add_item(BoutonInviter()).add_item(subs.BoutonSubs()))
         await self.tree.sync()
         await messages.charger_emojis(self)
 
@@ -84,6 +85,8 @@ async def poster(salon, modele, ancien=None):
         if couleur == messages.OR:
             bouton.style = discord.ButtonStyle.secondary
         vue.children[0].add_item(discord.ui.ActionRow(bouton))
+    if modele == "Découvre tes subs" and subs.cle():  # sans la clé Infloww, le bouton ne servirait à rien
+        vue.children[0].add_item(discord.ui.ActionRow(subs.BoutonSubs(messages.emojis(salon.guild, ":prime_courbe:"))))
     if modele == "Qui t'a invité":
         vue.children[0].add_item(discord.ui.ActionRow(invitation.ChoixParrain())).add_item(discord.ui.ActionRow(invitation.Personne()))
     personne = discord.AllowedMentions.none()

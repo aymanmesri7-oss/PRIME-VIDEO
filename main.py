@@ -7,6 +7,7 @@ import invitation
 import liens
 import messages
 import prime
+import subs
 import rangs
 import vocal
 
@@ -186,6 +187,12 @@ async def commande_rangs(it: discord.Interaction):
 async def installer_prime(it: discord.Interaction):
     await prime.commande(it)
 
+@app_commands.command(name="infloww", description="Vérifie la connexion à Infloww et les liens de chaque VA")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def commande_infloww(it: discord.Interaction):
+    await subs.etat(it)
+
 PRIME_TOKEN = os.environ.get("PRIME_TOKEN", "").strip()
 bot.tree.add_command(envoyer)
 if not PRIME_TOKEN:
@@ -200,7 +207,7 @@ async def lancer():
                 try:
                     async with prime.Prime(bot, membres) as p:
                         bureau.parleur = p
-                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux, commande_bienvenue):
+                        for c in (envoyer, commande_rangs, installer_prime, commande_bureaux, commande_bienvenue, commande_infloww):
                             p.tree.add_command(c)
                         await p.start(PRIME_TOKEN)
                     break
