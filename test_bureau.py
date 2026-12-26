@@ -21,7 +21,7 @@ def monde(nom, gens, video=0, prime=True, sid=rangs.SERVEUR_ID):
     async def hist(limit):
         for m in list(msgs): yield m
     for bot in (MOI, PRIME):
-        s = MagicMock(spec=discord.TextChannel); s.name = nom; s.id = 1; s.mention = "<#1>"; s.history = hist
+        s = MagicMock(spec=discord.TextChannel); s.name = nom; s.id = 1; s.mention = "<#1>"; s.history = hist; s.edit = AsyncMock()
         s.permissions_for = lambda _, ok=(bot == MOI or prime): discord.Permissions.all() if ok else discord.Permissions.none()
         s.guild = N(id=sid, me=N(id=bot), emojis=[], channels=[s], filesize_limit=10**7, get_member=lambda i: None, fetch_member=fetch)
         s.overwrites = {discord.Object(m.id, type=discord.Member): 0 for m in gens} | {discord.Object(sid, type=discord.Role): 0}
@@ -46,6 +46,9 @@ async def test():
     assert m.noms == [b.NOM_IMAGE, "video.mov"] and m.k["allowed_mentions"].to_dict()["users"] == [3] and not m.k["silent"]
     it = MagicMock(guild=s.guild, response=AsyncMock(), followup=AsyncMock()); it.permissions.administrator = True
     await b.commande(it); assert "0 bureaux" in it.followup.send.call_args[0][0]
+    s.edit.assert_awaited_once_with(name="🏠・koffi-229")
+    s.name = "🏠・koffi-229"; s.edit.reset_mock(); await b.commande(it); s.edit.assert_not_called(); assert (await b.proprietaire(s)) is va and b.est_bureau(s)
+    s.name = "📸-koffi229"; s.edit = AsyncMock(side_effect=discord.HTTPException(MagicMock(status=403, reason=""), "x")); await b.commande(it); assert "1 pas renommés" in it.followup.send.call_args[0][0]
     # vidéo trop lourde : un bouton à la place, l'ancien message est modifié sans doublon
     assert await b.poster(s, "https://discord.com/channels/1/9"); m.edit.assert_awaited_once(); assert len(msgs) == 1 and "VOIR MA VIDÉO" in str(m.edit.call_args.kwargs["view"].to_components())
     # PRIME sans accès : Estelle poste ; dès qu'il l'a, il reprend le message sans notifier
@@ -57,4 +60,5 @@ async def test():
         s, msgs = monde(*args); await b.nouveau(s); assert not msgs
     s, msgs = monde("📸-koffi229", GENS); b.parleur = None; s.send = AsyncMock(side_effect=discord.HTTPException(MagicMock(status=403, reason=""), "x"))
     it.guild = s.guild; await b.commande(it); assert "1 refusés" in it.followup.send.call_args[0][0] and "Pas de vidéo" in it.followup.send.call_args[0][0]
+    vide, _ = monde("📸-prime", [boss, lucie]); await b.renommer(vide); vide.edit.assert_not_called()
 asyncio.run(test()); print("test ok")

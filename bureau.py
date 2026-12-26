@@ -1,4 +1,4 @@
-"""Message d'accueil dans chaque bureau 📸 : bannière avec prénom et photo, puis la vidéo d'Ayman (la dernière de REGARDE-ICI-DABORD).
+"""Message d'accueil dans chaque bureau 🏠 : bannière avec prénom et photo, puis la vidéo d'Ayman (la dernière de REGARDE-ICI-DABORD).
 Posté tout seul pour les nouveaux, avec /bureaux pour les anciens. C'est PRIME qui parle ; Estelle prend le relais s'il n'a pas accès."""
 import asyncio, io, pathlib, re, unicodedata
 import discord
@@ -74,7 +74,7 @@ def banniere(nom, photo=None):
     return sortie.getvalue()
 
 def est_bureau(salon):
-    return isinstance(salon, discord.TextChannel) and salon.guild.id == rangs.SERVEUR_ID and salon.name.startswith("📸")
+    return isinstance(salon, discord.TextChannel) and salon.guild.id == rangs.SERVEUR_ID and salon.name.startswith(("🏠", "📸"))
 
 async def proprietaire(salon):
     """Le VA du bureau : celui dont le pseudo est dans le nom du salon, sinon le seul humain invité."""
@@ -89,7 +89,16 @@ async def proprietaire(salon):
         if not m.bot:
             humains.append(m)
     cle = lambda s: re.sub(r"[^a-z0-9_]", "", s.lower())
-    return next((m for m in humains if cle(m.name) == cle(salon.name)), humains[0] if len(humains) == 1 else None)
+    return (next((m for m in humains if cle(m.name) == cle(salon.name)), None)
+            or next((m for m in humains if nom_bureau(m) == salon.name), humains[0] if len(humains) == 1 else None))
+
+def nom_bureau(va):
+    return "🏠・" + prenom(va.display_name, va.name).lower().replace("'", "-").replace(" ", "-")
+
+async def renommer(salon):
+    """Ancien nom 📸-pseudo -> 🏠・prénom. Les bureaux sans VA (📸-prime) ne bougent pas."""
+    if salon.name.startswith("📸") and (va := await proprietaire(salon)):
+        await salon.edit(name=nom_bureau(va))
 
 def chez_parleur(salon):
     """Le même salon vu par PRIME s'il peut y écrire, sinon par Estelle."""
@@ -159,7 +168,7 @@ async def commande(it):
     if not await liens.admin(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
-    poses, passes, refus = 0, 0, []
+    poses, passes, refus, sans_nom = 0, 0, [], 0
     try:
         video = await ma_video(it.guild)
     except discord.HTTPException as ex:
@@ -174,9 +183,16 @@ async def commande(it):
         except discord.HTTPException as ex:
             print("Bureau:", salon.name, repr(ex))
             refus.append(salon.mention)
+        try:  # après l'accueil : le pseudo dans l'ancien nom aide à trouver le VA
+            await renommer(salon)
+        except discord.HTTPException as ex:
+            print("Nom du bureau:", salon.name, repr(ex))
+            sans_nom += 1
     bilan = f"✅ {poses} bureaux mis à jour, {passes} passés (déjà fait, ou personne dedans)."
     if not video:
         bilan += "\n🎬 Pas de vidéo trouvée : poste-la dans REGARDE-ICI-DABORD, puis refais /bureaux."
+    if sans_nom:
+        bilan += f"\n❌ {sans_nom} pas renommés : donne à Estelle la permission « Gérer les salons », puis refais /bureaux."
     if refus:
         bilan += f"\n❌ {len(refus)} refusés : donne à Estelle « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».\n" + " ".join(refus[:40])
     await it.followup.send(bilan, ephemeral=True)
