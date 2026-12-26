@@ -9,7 +9,7 @@ import rangs
 
 PAR_CATEGORIE = 20
 CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bureau n'existe encore
-IMAGE = "arrivee.webp"
+IMAGE = "arrivee.gif"
 VIDEO = "emplacement.mp4"  # vidéo noire en attendant celle d'Ayman : « descends tout en bas, ton bureau est là »
 TEXTE = """## :prime_trophee: BIENVENUE {va}
 {invite}**On te souhaite la bienvenue chez PRIME INSTAGRAM !**
@@ -20,10 +20,19 @@ Là-bas, **tout est expliqué**."""
 REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
 RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, juste la bienvenue
 TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
-**Content de te voir chez PRIME !**
+**Tu es à un entretien de rejoindre l'équipe PRIME !**
 ---
-**1.** Regarde combien tu peux gagner : #grille-de-paie-va
-**2.** Passe ton entretien : #instagram
+### :or_micro: TON ENTRETIEN
+C'est **une simple discussion en vocal** avec nous. On t'explique le travail, tu poses tes questions.
+**Pas de stress : viens comme tu es, à l'heure et motivé.**
+
+🇧🇯 **10h • 15h • 20h**
+🇲🇬 **12h • 17h • 22h**
+:or_fleche: Choisis ton heure et entre ici : #ENTRETIEN
+---
+### :or_piece: ET APRÈS ?
+**Jusqu'à 1 $ par sub**, payé toutes les 2 semaines : #grille-de-paie-va
+**Plus tu bosses, plus tu gagnes. À toi de jouer !**
 ---
 :or_fleche: **Tout est expliqué dans cette vidéo :**"""
 verrou = asyncio.Lock()  # deux arrivées en même temps : un bureau chacun
@@ -77,36 +86,39 @@ async def accueillir(va, annoncer=True):
     """-> True si le bureau vient d'être créé."""
     if va.bot or va.guild.id != rangs.SERVEUR_ID:
         return False
-    guild = va.guild
+    guild, salon, nouveau = va.guild, None, False
     try:
         salon, nouveau = await creer(va)
     except discord.HTTPException as ex:
         await alerter(guild, f"❌ Bureau de {va.mention} pas créé ({ex}). Donne à PRIME la permission « Gérer les salons », puis tape /bureaux.")
-        return False
-    if not nouveau:
-        return False
-    if role := role_va(guild):
-        try:
-            await va.add_roles(role)
-        except discord.HTTPException:
-            await alerter(guild, f"❌ Rôle {role.name} pas donné à {va.mention}. Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
-    else:
-        await alerter(guild, f"❌ Pas de rôle « VA » trouvé pour {va.mention}.")
+    if nouveau or not salon:
+        if role := role_va(guild):
+            try:
+                await va.add_roles(role)
+            except discord.HTTPException:
+                await alerter(guild, f"❌ Rôle {role.name} pas donné à {va.mention}. Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
+        else:
+            await alerter(guild, f"❌ Pas de rôle « VA » trouvé pour {va.mention}.")
     vu = bureau.estelle.get_guild(guild.id) if bureau.estelle else None
-    try:
-        await bureau.poster(salon, await bureau.ma_video(vu) if vu else None, prevenir=True)
-    except discord.HTTPException as ex:
-        await alerter(guild, f"❌ Message d'accueil pas envoyé dans {salon.mention} ({ex}). Tape /bureaux pour réessayer.")
-    if annoncer:
+    if nouveau:
+        try:
+            await bureau.poster(salon, await bureau.ma_video(vu) if vu else None, prevenir=True)
+        except discord.HTTPException as ex:
+            await alerter(guild, f"❌ Message d'accueil pas envoyé dans {salon.mention} ({ex}). Tape /bureaux pour réessayer.")
+    if annoncer:  # la bienvenue part à chaque arrivée, même s'il ne dit jamais qui l'a invité
+        try:
+            await souhaiter(va, None)
+        except discord.HTTPException as ex:
+            await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans « bienvenue ».")
         try:
             await invitation.demander(vu, va)
         except discord.HTTPException as ex:
             await alerter(guild, f"❌ {va.mention} pas appelé dans « {invitation.QUESTION} » ({ex}).")
-    return True
+    return nouveau
 
 async def message_recrue(va, place):
     image = await bureau.carte(va, bureau.RECRUE)
-    b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
+    b = messages.Brouillon(place, messages.OR, ("bienvenue.gif", image), TEXTE_RECRUE.format(va=va.mention))
     b.video = ("bienvenue.mp4", (messages.IMAGES / "bienvenue.mp4").read_bytes())
     return b
 
@@ -119,12 +131,25 @@ async def message_equipe(va, place, parrain):
     b.video = (VIDEO, (messages.IMAGES / VIDEO).read_bytes())
     return b
 
-async def souhaiter(va, parrain):
-    """PRIME poste la bienvenue sur PRIME | INSTAGRAM. -> salon"""
-    guild = (bureau.parleur and bureau.parleur.get_guild(va.guild.id)) or va.guild
+def chez_prime(guild):
+    return (bureau.parleur and bureau.parleur.get_guild(guild.id)) or guild
+
+async def sa_bienvenue(va):
+    """Le dernier message de bienvenue de ce VA, ou None. Discord sert de mémoire : le bot redémarre souvent."""
+    guild = chez_prime(va.guild)
+    async for m in messages.trouver(guild, "bienvenue").history(limit=1000):
+        if m.author.id == guild.me.id and f"BIENVENUE <@{va.id}>" in bureau.resume(m):
+            return m
+
+async def souhaiter(va, parrain, ancien=None):
+    """PRIME poste la bienvenue sur PRIME | INSTAGRAM, ou ajoute le parrain sur l'ancienne. -> salon"""
+    guild = chez_prime(va.guild)
     place = messages.trouver(guild, "bienvenue")
     b = await message_equipe(guild.get_member(va.id) or va, place, parrain)
-    await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+    if ancien:
+        await ancien.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
+    else:
+        await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
     return place
 
 async def simuler(it):

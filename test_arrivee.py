@@ -41,7 +41,7 @@ async def test():
     s, = [s for s in g.text_channels if s.name.startswith("🏠")]
     assert s.name == "🏠・koffi" and s.category.name == a.CATEGORIE and s.overwrites[g.default_role].view_channel is False and s.overwrites[k].send_messages and len(s.overwrites) == 4
     assert k.add_roles.call_args.args[0].id == 6 and b_poster.await_args.kwargs == {"prevenir": True}  # le rôle VA simple, pas manager ni admin
-    bienvenue.send.assert_not_called(); quest.send.assert_awaited_once(); assert "<@3>" in quest.send.call_args.args[0]  # la bienvenue attend sa réponse
+    assert bienvenue.send.await_count == 2 and quest.send.await_count == 2 and "invité par" not in str(bienvenue.send.call_args.kwargs["view"].to_components()); assert "<@3>" in quest.send.call_args.args[0]  # la bienvenue part à chaque arrivée, sans attendre sa réponse
     k2 = va(4, "Koffi"); await a.accueillir(k2); assert a.bureau_de(g, 4) is not s  # même prénom : son propre bureau
     for i in range(10, 29): await a.accueillir(va(i, f"v{i}"))
     assert [len(c.channels) for c in g.categories] == [20, 1] and g.categories[1].name.endswith(" 2")
@@ -52,14 +52,17 @@ async def test():
     await a.depart(g, bureau.MANAGER_ID); await a.depart(g, 999); assert sum(x.delete.await_count for x in g.text_channels) == 1
     # permissions manquantes : les admins sont prévenus, le reste continue
     admin.send.reset_mock(); z = va(70, "Zoe"); z.add_roles.side_effect = refus; await a.accueillir(z); assert "Rôle" in admin.send.call_args.args[0] and a.bureau_de(g, 70)
-    g.create_text_channel.side_effect = refus; await a.accueillir(va(71, "Lea")); assert "Gérer les salons" in admin.send.call_args.args[0]
+    g.create_text_channel.side_effect = refus; await a.accueillir(va(71, "Lea")); bienvenue.send.reset_mock(); await a.accueillir(va(72, "Leo")); assert any("Gérer les salons" in c.args[0] for c in admin.send.call_args_list) and bienvenue.send.called  # bienvenue même sans bureau
     # /bureaux rattrape ceux qui n'ont pas de bureau, sans annonce
     g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
     bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
     # qui t'a invité : une seule réponse, PRIME souhaite la bienvenue avec la vidéo, Estelle note le parrainage
     g = serveur(); g.me = VA(id=50, bot=True); pl = await g.create_text_channel("『👋』bienvenue"); jr = await g.create_text_channel("『』parrainage"); q = await g.create_text_channel("『』qui-t-a-invité"); adm = await g.create_text_channel(liens.SALON)
     bureau.parleur = N(get_guild=lambda i: g); w, ami = va(80, "Max"), va(81, "Koffi"); postes = []
-    async def envoi(view, files, allowed_mentions): postes.append(N(author=N(bot=True), components=[discord.components._component_factory(c) for c in view.to_components()]))
+    async def envoi(view, files, allowed_mentions): 
+        m = N(author=N(id=50), components=[discord.components._component_factory(c) for c in view.to_components()])
+        async def edit(view, attachments, allowed_mentions): m.components = [discord.components._component_factory(c) for c in view.to_components()]; m.noms = [f.filename for f in attachments]
+        m.edit = edit; postes.append(m)
     async def hist(limit):
         for m in postes: yield m
     pl.send = AsyncMock(side_effect=envoi); pl.history = hist
@@ -68,20 +71,22 @@ async def test():
         for m in (appel, autre): yield m
     q.history = appels; clic = lambda: N(user=w, channel=q, guild=g, response=AsyncMock(), followup=AsyncMock())
     for faux in (w, va(82, "bot", True)): i = clic(); await invitation.repondre(i, faux); i.response.send_message.assert_awaited_once()
-    assert not postes and not jr.send.called
+    assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict())
+    await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
+    appel.delete.assert_awaited_once(); appel.delete.reset_mock()
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
-    assert len(postes) == 1 and jr.send.await_count == 1 and [f.filename for f in pl.send.call_args.kwargs["files"]] == [a.IMAGE, a.VIDEO]
+    assert len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE, a.VIDEO]
     txt = str(postes[0].components[0].to_dict()); assert "BIENVENUE <@80>" in txt and "invité par <@81>" in txt and "<@81>" in str(jr.send.call_args.kwargs["view"].to_components())
     appel.delete.assert_awaited_once(); autre.delete.assert_not_called()
     postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul
     pl.send.side_effect = refus; postes.clear(); i = clic(); await invitation.repondre(i, ami); assert jr.send.await_count == 1 and adm.send.called and "réessaie" in i.followup.send.call_args.args[0]
     # PRIME | RECRUTEMENT : PRIME souhaite la bienvenue (il y a une vidéo), sans créer de bureau
-    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『👋』bienvenue"); qui = await rec.create_text_channel("『📸』instagram")
+    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『👋』bienvenue"); qui = await rec.create_text_channel("╰-➤{ 🔊 ENTRETIEN }")
     w = va(80, "Max")
     p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
     assert len(rec.text_channels) == 2 and not w.add_roles.called
-    assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
+    assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.gif", "bienvenue.mp4"]
     it = N(user=w, channel=pl, guild=rec, guild_id=rec.id, permissions=perms(True), response=AsyncMock(), followup=AsyncMock()); pl.send.reset_mock()
     await a.simuler(it); assert it.followup.send.call_args.kwargs["ephemeral"] and "BIENVENUE <@80>" in str(it.followup.send.call_args.kwargs["view"].to_components()); pl.send.assert_not_called()
 asyncio.run(test()); print("test ok")

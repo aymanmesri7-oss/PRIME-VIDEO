@@ -66,4 +66,7 @@ async def test():
     s, msgs = monde("📸-koffi229", GENS); b.parleur = None; b.estelle = N(get_guild=lambda i: s.guild); s.send = AsyncMock(side_effect=discord.HTTPException(MagicMock(status=403, reason=""), "x"))
     it.guild = s.guild; await b.commande(it); assert "1 refusés" in it.followup.send.call_args[0][0] and "Pas de vidéo" in it.followup.send.call_args[0][0]
     vide, _ = monde("📸-prime", [boss, lucie]); await b.renommer(vide); vide.edit.assert_not_called()
+for st in (b.RECRUE, b.ARRIVEE):  # bannières animées : assez légères, et chaque image est complète
+    gif = b.animee("JEAN-BAPTISTE", PIC.getvalue(), st); im = b.Image.open(io.BytesIO(gif)); im.seek(im.n_frames - 1)
+    assert im.n_frames == 30 and len(gif) < 2_000_000 and im.convert("RGBA").getextrema()[3] == (255, 255)
 asyncio.run(test()); print("test ok")

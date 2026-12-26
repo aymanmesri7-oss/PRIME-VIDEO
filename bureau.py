@@ -2,7 +2,7 @@
 Posté par arrivee.py pour les nouveaux, avec /bureaux pour les anciens. C'est PRIME qui parle ; Estelle prend le relais s'il n'a pas accès."""
 import asyncio, io, pathlib, re, unicodedata
 import discord
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 import arrivee
 import liens
 import messages
@@ -12,8 +12,8 @@ MANAGER_ID = 977960166945325106  # MZ est ajouté dans tous les bureaux : ce n'e
 POLICE = str(pathlib.Path(__file__).parent / "polices" / "InterDisplay-BlackItalic.otf")
 # place du prénom (centre, largeur max, taille, angle) et de la photo (centre, rayon) sur chaque fond
 BUREAU = dict(fond="bureau.webp", centre=(802, 325), largeur=850, taille=194, angle=3, photo=(196, 312), rayon=118)
-ARRIVEE = dict(fond="arrivee.webp", centre=(1044, 297), largeur=930, taille=232, angle=2, photo=(281, 291), rayon=144, dessus=("coche.png", (328, 306)))
-RECRUE = dict(fond="recrue.webp", centre=(835, 288), largeur=880, taille=232, angle=2, photo=(186, 296), rayon=128, cadre=("#ffd257", "#070504"),
+ARRIVEE = dict(fond="arrivee.webp", anime="arrivee_anim.webp", reflet="#ff5468", centre=(1044, 297), largeur=930, taille=232, angle=2, photo=(281, 291), rayon=144, dessus=("coche.png", (328, 306)))
+RECRUE = dict(fond="recrue.webp", anime="recrue_anim.webp", reflet="#ffb81f", centre=(835, 288), largeur=880, taille=232, angle=2, photo=(186, 296), rayon=128, cadre=("#ffd257", "#070504"),
               relief=((15, "#5a3000"), (12, "#a86400"), (9, "#d98a00"), (6, "#ffc226"), (3, "#ffe08a"), (0, "#ffffff")))
 NOM_IMAGE = "bureau_accueil.webp"  # en changer fait remplacer les anciens messages par /bureaux
 RELIEF = ((12, "#850a1f"), (10, "#b01830"), (7, "#d9374d"), (5, "#f58c98"), (2, "#ffc4ca"), (0, "#ffffff"))
@@ -21,6 +21,7 @@ TEXTE = "## :prime_trophee: FÉLICITATIONS {va}\n**Bienvenue chez PRIME Agency !
 AVEC_VIDEO = ":prime_video: **Regarde cette vidéo explicative.**\nJe t'y montre les étapes à suivre.\nUne question\u00a0? **Écris-moi ici.**"
 EMPLACEMENT = "emplacement.mp4"  # vidéo de test d'Ayman (noire), à la place de la vraie tant qu'il n'y en a pas
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
+TRAME = Image.frombytes("L", (4, 4), bytes((0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)))
 estelle = None  # donné par main.py : elle seule a le droit de lire les fichiers des autres
 parleur = None  # le bot PRIME, donné par main.py
 verrou = asyncio.Lock()
@@ -52,33 +53,86 @@ def ronde(photo, rayon, cadre="#ffffff", bord="#e0142f"):
     rond.paste(fond, (16 * k, 16 * k), masque)
     return rond.resize((total, total), Image.Resampling.LANCZOS)
 
-def banniere(nom, photo=None, style=BUREAU):
-    """-> image webp avec le prénom en relief, penché comme les autres bannières."""
+def calque(nom, photo, style, taille_image):
+    """-> (prénom en relief, tout ce qui se pose sur le fond) : deux images transparentes."""
     accent = unicodedata.normalize("NFD", nom) != nom  # É, Ï : plus petit et plus bas, sinon l'accent touche la ligne du dessus
     centre, taille = style["centre"], int(style["taille"] * (.8 if accent else 1))
     while (police := ImageFont.truetype(POLICE, taille)).getlength(nom) > style["largeur"]:
         taille -= 4
-    fond = Image.open(messages.IMAGES / style["fond"]).convert("RGB")
-    calque = Image.new("RGBA", fond.size)
-    d = ImageDraw.Draw(calque)
+    mot = Image.new("RGBA", taille_image)
+    d = ImageDraw.Draw(mot)
     for y, couleur in style.get("relief", RELIEF):
         # la hauteur part du milieu des capitales : les accents ne décalent pas le mot
         d.text((centre[0], centre[1] + 14 * accent + taille * .364 + y * taille / 194), nom, font=police, fill=couleur, anchor="ms")
-    calque = calque.rotate(style["angle"], Image.Resampling.BICUBIC, center=centre)
-    fond.paste(calque, mask=calque)
+    mot = mot.rotate(style["angle"], Image.Resampling.BICUBIC, center=centre)
+    tout = mot.copy()
     if photo:
         rond = ronde(photo, style["rayon"], *style.get("cadre", ()))
         coin = (style["photo"][0] - rond.width // 2, style["photo"][1] - rond.height // 2)
-        ombre = Image.new("L", fond.size)
+        ombre = Image.new("L", taille_image)
         ImageDraw.Draw(ombre).ellipse((coin[0], coin[1] + 14, coin[0] + rond.width, coin[1] + 14 + rond.height), fill=150)
-        fond.paste("#140206", mask=ombre.filter(ImageFilter.GaussianBlur(14)))
-        fond.paste(rond, coin, rond)
+        noir = Image.new("RGBA", taille_image, "#140206")
+        noir.putalpha(ombre.filter(ImageFilter.GaussianBlur(14)))
+        tout.alpha_composite(noir)
+        tout.alpha_composite(rond, coin)
     if "dessus" in style:
         nom_image, place = style["dessus"]
-        dessus = Image.open(messages.IMAGES / nom_image).convert("RGBA")
-        fond.paste(dessus, place, dessus)
+        tout.alpha_composite(Image.open(messages.IMAGES / nom_image).convert("RGBA"), place)
+    return mot, tout
+
+def banniere(nom, photo=None, style=BUREAU):
+    """-> image webp avec le prénom en relief, penché comme les autres bannières."""
+    fond = Image.open(messages.IMAGES / style["fond"]).convert("RGBA")
+    fond.alpha_composite(calque(nom, photo, style, fond.size)[1])
     sortie = io.BytesIO()
-    fond.save(sortie, "WEBP", quality=90)
+    fond.convert("RGB").save(sortie, "WEBP", quality=90)
+    return sortie.getvalue()
+
+def animee(nom, photo=None, style=BUREAU):
+    """-> gif : le fond animé, le prénom traversé par un reflet, la photo."""
+    fond = Image.open(messages.IMAGES / style["anime"])
+    (L, H), n = fond.size, fond.n_frames
+    mot, tout = (c.resize((L, H), Image.Resampling.LANCZOS) for c in calque(nom, photo, style, (1600, 600)))
+    lettres = mot.getchannel("A")
+    ombre = Image.new("RGBA", (L, H), "#1a0206")  # détache le prénom de ce qui bouge derrière
+    ombre.putalpha(ImageChops.offset(lettres, 0, 7).filter(ImageFilter.GaussianBlur(9)))
+    ombre.alpha_composite(tout)
+    tout = ombre
+    # reflet : une bande penchée, floue, qui glisse sur les lettres
+    bande = Image.new("L", (L * 3, H))
+    ImageDraw.Draw(bande).polygon([(L + 90, 0), (L + 170, 0), (L + 80, H), (L, H)], fill=200)
+    bande = bande.filter(ImageFilter.GaussianBlur(18))
+    couleur = Image.new("RGB", (L, H), style["reflet"])
+    images = []
+    for i in range(n):
+        fond.seek(i)
+        im = fond.convert("RGBA")
+        im.alpha_composite(tout)
+        im = im.convert("RGB")
+        x = L - int((-.3 + 1.7 * i / n) * L)
+        im.paste(couleur, mask=ImageChops.multiply(lettres, bande.crop((x, 0, x + L, H))))
+        images.append(im)
+    # 255 couleurs communes (la dernière sert de « rien n'a changé ») à toutes les images, avec une trame fixe : pas de scintillement, fichier léger
+    planche = Image.new("RGB", (L // 2, H // 2 * 3))
+    for k in range(3):
+        planche.paste(images[k * n // 3].resize((L // 2, H // 2)), (0, k * (H // 2)))
+    if photo:  # la photo garde ses vraies couleurs de peau
+        x, y, r = (int(v * L / 1600) for v in (*style["photo"], style["rayon"]))
+        planche.paste(images[0].crop((x - r, y - r, x + r, y + r)).resize((H, H)), (0, 0))
+    palette = planche.quantize(255, Image.Quantize.MEDIANCUT)
+    trame = Image.new("L", (L, H))
+    for y in range(0, H, 4):
+        for x in range(0, L, 4):
+            trame.paste(TRAME, (x, y))
+    trame = Image.merge("RGB", (trame,) * 3)
+    images = [ImageChops.add(im, trame, 1, -8).quantize(palette=palette, dither=Image.Dither.NONE) for im in images]
+    # d'une image à l'autre, on n'écrit que les points qui changent : 255 = transparent
+    brutes = [Image.frombytes("L", (L, H), im.tobytes()) for im in images]
+    for i in range(1, n):
+        pareil = ImageChops.difference(brutes[i], brutes[i - 1]).point(lambda v: 0 if v else 255)
+        images[i].paste(255, mask=pareil)
+    sortie = io.BytesIO()
+    images[0].save(sortie, "GIF", save_all=True, append_images=images[1:], duration=100, loop=0, optimize=False, transparency=255, disposal=1)
     return sortie.getvalue()
 
 def est_bureau(salon):
@@ -144,7 +198,7 @@ async def carte(va, style):
         photo = await va.display_avatar.replace(size=512, static_format="png", format="png").read()
     except discord.HTTPException:  # photo introuvable : la bannière part sans
         photo = None
-    return await asyncio.to_thread(banniere, prenom(va.display_name, va.name), photo, style)
+    return await asyncio.to_thread(animee if "anime" in style else banniere, prenom(va.display_name, va.name), photo, style)
 
 async def poster(salon, video, prevenir=False):
     """salon : vu par Estelle. -> True si posté ou mis à jour, False si déjà bon ou si personne n'a ce bureau."""
