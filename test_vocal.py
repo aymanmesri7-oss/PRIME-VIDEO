@@ -5,8 +5,9 @@ from unittest.mock import AsyncMock
 import vocal
 
 async def test():
-    g = N(me=N(voice=None), change_voice_state=AsyncMock())
-    s = N(id=vocal.VOCAL_ID, guild=g, permissions_for=lambda m: N(connect=True))
+    gens = {1: N(bot=True), 2: N(bot=False)}
+    g = N(me=N(voice=None), get_member=gens.get, change_voice_state=AsyncMock())
+    s = N(id=vocal.VOCAL_ID, voice_states={1: 0}, guild=g, permissions_for=lambda m: N(connect=True))
     c = N(get_channel=lambda i: s)
     await vocal.rejoindre(c)
     g.change_voice_state.assert_awaited_once_with(channel=s, self_mute=False, self_deaf=False)
@@ -21,10 +22,17 @@ async def test():
     g.me.voice = N(channel=s, self_mute=False, self_deaf=False); vocal.PAUSE = 0
     await vocal.rejoindre(c, relancer=True)  # chaque heure : sort puis revient
     assert [x.kwargs["channel"] for x in g.change_voice_state.await_args_list[3:]] == [None, s]
+    # quelqu'un entre : casque coupé, et pas de sortie horaire pendant qu'il est là
+    f = g.change_voice_state; f.reset_mock(); dehors, dedans = N(channel=None), N(channel=s)
+    s.voice_states = {1: 0, 2: 0}; await vocal.mouvement(c, dehors, dedans); f.assert_awaited_once_with(channel=s, self_mute=False, self_deaf=True)
+    g.me.voice = N(channel=s, self_mute=False, self_deaf=True); await vocal.rejoindre(c, relancer=True); assert f.await_count == 1
+    s.voice_states = {1: 0, 99: 0}; assert vocal.quelqu_un(s)  # membre pas en mémoire : compté quand même
+    s.voice_states = {1: 0}; await vocal.mouvement(c, dedans, dehors); assert f.await_count == 2 and f.await_args.kwargs["self_deaf"] is False
+    await vocal.mouvement(c, dehors, N(channel=N(id=5))); await vocal.mouvement(c, dedans, dedans); assert f.await_count == 2  # autre vocal, ou simple micro coupé
     s.permissions_for = lambda m: N(connect=False); g.me.voice = None
     await vocal.rejoindre(c)
     await vocal.rejoindre(N(get_channel=lambda i: None))
-    assert g.change_voice_state.await_count == 5
+    assert g.change_voice_state.await_count == 2
 asyncio.run(test()); print("test ok")
 
 # la boucle : relance seulement au 120e tour

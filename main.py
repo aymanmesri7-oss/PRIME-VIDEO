@@ -115,6 +115,9 @@ class Bot(discord.Client):
         self.vocal = vocal.boucle(self)
         self.vocal.start()
 
+    async def on_voice_state_update(self, _membre, avant, apres):
+        await vocal.mouvement(self, avant, apres)
+
     async def on_message(self, m):  # secours : le message « X vient d'arriver » de Discord, si PRIME n'a pas le droit de voir les arrivées
         if m.type is discord.MessageType.new_member and bureau.parleur and not bureau.parleur.intents.members and (g := bureau.parleur.get_guild(m.guild.id)):
             await arrivee.accueillir(await g.fetch_member(m.author.id))
