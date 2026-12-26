@@ -80,9 +80,12 @@ https://discord.gg/RdkKa3yHB
     "Champion": (ROUGE, "champion.webp", """## :prime_couronne: QUI SERA LE CHAMPION ?
 :prime_trophee: **Finis top 1 de la saison.**
 :prime_etoile: **Tu auras le privilège d'avoir ton nom encadré ici !**"""),
-    "La roue": (ROUGE, "roue.webp", """## :prime_cadeau: FAIS TOURNER LA ROUE
+    "La roue": (ROUGE, "la_roue.webp", """## :prime_cadeau: FAIS TOURNER LA ROUE
 :prime_trophee: **Finis dans le top 3 de la saison.**
 :prime_diamant: **Tu auras le privilège de tourner la roue !**"""),
+    "Challenge": (ROUGE, "challenge.webp", """## :prime_eclair: PRÊT POUR LE CHALLENGE ?
+:prime_cible: **Le défi est annoncé ici.**
+:prime_trophee: **Tu le gagnes, tu prends la récompense !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous

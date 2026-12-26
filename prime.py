@@ -11,7 +11,7 @@ import rangs
 import subs
 
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
-SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami", "champion": "Champion", "roue": "La roue"}
+SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami", "champion": "Champion", "roue": "La roue", "challenge": "Challenge"}
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
