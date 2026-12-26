@@ -9,6 +9,16 @@ import rangs
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
 SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami"}
 
+INVITATION = "https://discord.gg/RdkKa3yHB"
+
+class BoutonInviter(discord.ui.Button):
+    """Répond avec le lien seul : sur téléphone, un appui long suffit pour le copier."""
+    def __init__(self, emoji=None):
+        super().__init__(label="COPIER LE LIEN", style=discord.ButtonStyle.danger, custom_id="prime_inviter", emoji=emoji)
+
+    async def callback(self, it):
+        await it.response.send_message(INVITATION, ephemeral=True, suppress_embeds=True)
+
 class Prime(discord.Client):
     def __init__(self, estelle):
         super().__init__(intents=discord.Intents.default())
@@ -16,6 +26,7 @@ class Prime(discord.Client):
         self.estelle = estelle
 
     async def setup_hook(self):
+        self.add_view(discord.ui.View(timeout=None).add_item(BoutonInviter()))
         await self.tree.sync()
         await messages.charger_emojis(self)
 
@@ -31,10 +42,32 @@ def titre(texte):
 async def trouves(salon, bot_id, marque):
     return [m async for m in salon.history(limit=200) if m.author.id == bot_id and any(marque in str(c.to_dict()) for c in m.components)]
 
-async def poster(salon, modele):
+def contenu(composants):
+    """Textes, boutons et noms des images d'un message, pour voir s'il a changé."""
+    vus = []
+    def lire(x):
+        if isinstance(x, list):
+            for y in x: lire(y)
+        elif isinstance(x, dict):
+            vus.extend(str(x[k]).strip() for k in ("content", "label") if x.get(k))
+            if x.get("media"):
+                vus.append(x["media"]["url"].split("?")[0].rsplit("/", 1)[-1])
+            lire(x.get("components")); lire(x.get("items"))
+    lire(composants)
+    return vus
+
+async def poster(salon, modele, ancien=None):
+    """Envoie le message, ou met à jour l'ancien s'il a changé."""
     couleur, banniere, texte = messages.MODELES[modele]
     b = messages.Brouillon(salon, couleur, (banniere, (messages.IMAGES / banniere).read_bytes()), texte)
-    await salon.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions.none(), silent=True)
+    vue = b.message()
+    if modele == "Inviter un ami":
+        vue.children[0].add_item(discord.ui.ActionRow(BoutonInviter(messages.emojis(salon.guild, ":prime_lien:"))))
+    personne = discord.AllowedMentions.none()
+    if not ancien:
+        await salon.send(view=vue, files=b.fichiers(), allowed_mentions=personne, silent=True)
+    elif contenu([c.to_dict() for c in ancien.components]) != contenu(vue.to_components()):
+        await ancien.edit(view=vue, attachments=b.fichiers(), allowed_mentions=personne)
 
 async def secours(estelle):
     """PRIME n'est pas allumé : Estelle poste « inviter-un-ami » en attendant, une seule fois."""
@@ -66,10 +99,11 @@ async def _installer(prime, guild):
             continue
         marque = titre(messages.MODELES[modele][2]) if modele else rangs.TITRE
         try:
-            if not await trouves(salon, prime.user.id, marque):
-                if modele:
-                    await poster(salon, modele)
-                elif (reponse := await rangs.publier(guild)).startswith("❌"):
+            miens = await trouves(salon, prime.user.id, marque)
+            if modele:
+                await poster(salon, modele, miens[0] if miens else None)
+            elif not miens:
+                if (reponse := await rangs.publier(guild)).startswith("❌"):
                     bilan.append(reponse)
                     continue
             # le message de PRIME est en ligne : Estelle enlève le sien

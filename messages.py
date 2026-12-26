@@ -27,7 +27,7 @@ PREUVES = """## :prime_piece: ILS ONT ÉTÉ PAYÉS
 :prime_diamant: **La prochaine, c'est peut-être la tienne !**"""
 MODELES = {
     "Message libre": (ROUGE, None, ""),
-    "Grille de paiement (rouge)": (ROUGE, "paie_rouge.png", GRILLE),
+    "Grille de paiement (rouge)": (ROUGE, "grille_rouge.webp", GRILLE),
     "Grille de paiement (dorée)": (OR, "paie_or.png", GRILLE),
     "Découvre tes subs": (ROUGE, "subs.png", """## :prime_courbe: Tes subs, c'est ta paie
 Chaque abonné qui passe par **ton lien** compte pour toi.
@@ -38,9 +38,7 @@ De **0,50 $** à **1,00 $** par sub.
 :prime_feu: **Suis tes abonnés et monte de palier !**"""),
     "Inviter un ami": (ROUGE, "ami.webp", """## :prime_cadeau: TON AMI BOSSE, TU GAGNES
 :prime_un: Envoie-lui **ce lien** :
-```
 https://discord.gg/RdkKa3yHB
-```
 :prime_deux: Il rejoint le Discord et passe **son entretien**
 :prime_trois: À l'entretien, il donne **ton pseudo**
 ---
@@ -48,8 +46,7 @@ https://discord.gg/RdkKa3yHB
 **Il rejoint = 0,10 $**
 **Il travaille et fait des subs = 1 $**
 ---
-:prime_feu: **Plus tu invites, plus tu gagnes !**
--# 18 ans minimum."""),
+:prime_feu: **Plus tu invites, plus tu gagnes !**"""),
     "Preuves de paie (rouge)": (ROUGE, "preuves.png", PREUVES),
     "Preuves de paie (dorée)": (OR, "preuves_or.png", PREUVES),
     "Bienvenue chez PRIME": (OR, "bienvenue.png", """# :prime_diamant: PRIME, c'est nous

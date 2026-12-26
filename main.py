@@ -107,7 +107,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()))  # les boutons marchent encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()))  # les boutons marchent encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)

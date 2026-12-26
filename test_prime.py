@@ -13,7 +13,7 @@ class Salon(N):
         for m in list(self.msgs): yield m
     async def send(self, view, files, allowed_mentions, silent):
         assert silent and allowed_mentions.to_dict() == {"parse": []}
-        m = N(author=N(id=MOI), components=[discord.components._component_factory(c) for c in view.to_components()], jump_url="u")
+        m = N(author=N(id=MOI), components=[discord.components._component_factory(c) for c in view.to_components()], jump_url="u", edit=AsyncMock())
         self.msgs.append(m); return m
     def permissions_for(self, _): return discord.Permissions.all()
 
@@ -36,6 +36,14 @@ async def test():
     assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]
     await p.installer(bots, g)
     assert [sum(m.author.id == MOI for m in s.msgs) for s in g.channels] == [1, 1, 1, 1, 1]  # rejoué : pas de doublon
+    assert not any(m.edit.called for s in g.channels for m in s.msgs if m.author.id == MOI)  # rien n'a changé : aucune modification
+    vrai = messages.MODELES["Inviter un ami"]
+    messages.MODELES["Inviter un ami"] = (*vrai[:2], vrai[2] + "\nnouveau")
+    await p.installer(bots, g)
+    ami = g.channels[3].msgs[0]; ami.edit.assert_awaited_once(); assert "nouveau" in str(ami.edit.call_args.kwargs["view"].to_components())
+    messages.MODELES["Inviter un ami"] = vrai
+    it = MagicMock(response=AsyncMock()); await p.BoutonInviter().callback(it)
+    assert it.response.send_message.call_args.args == (p.INVITATION,) and p.INVITATION in vrai[2] and "18 ans" not in vrai[2]
     # sans PRIME : Estelle poste l'invitation une fois, puis PRIME la reprend
     g, vieux, bots = monde(); e = N(wait_until_ready=AsyncMock(), get_guild=lambda i: g)
     await p.secours(e); await p.secours(e)
