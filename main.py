@@ -4,6 +4,7 @@ from discord import app_commands
 import bureau
 import liens
 import messages
+import parcours
 import prime
 import rangs
 import vocal
@@ -117,7 +118,19 @@ class Bot(discord.Client):
     async def on_guild_channel_create(self, salon):
         await bureau.nouveau(salon)
 
+    async def on_interaction(self, it):
+        await parcours.clic(it)
+
+    async def on_message(self, m):
+        await parcours.message(m)
+
 bot = Bot()
+
+@bot.tree.command(name="demo_parcours", description="Joue la démo du parcours d'un nouveau VA dans ce salon")
+@app_commands.default_permissions(administrator=True)
+@app_commands.guild_only()
+async def demo_parcours(it: discord.Interaction):
+    await parcours.commande(it)
 
 @bot.tree.command(name="bureaux", description="Met la bannière avec le prénom dans tous les bureaux qui ne l'ont pas")
 @app_commands.default_permissions(administrator=True)
