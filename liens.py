@@ -7,7 +7,6 @@ URL = os.environ.get("PRIME_LINK_URL", "https://app.heyyybio.com").rstrip("/")
 MODELES = ("stella1", "eaTT3k", "UD4pqb", "v51xXm", "jByUDy")  # pages 1 à 5, en test : chacune a la même chance
 SALON = "créer-un-lien"
 PREFIXE = "stella"
-STOCK = re.compile(r"va[ _-]?\d+", re.I)  # liens de suivi préparés dans Infloww : va1, va2, va3...
 SUIVI = re.compile(r"https://onlyfans\.com/[^/?#\s]+/c\d+", re.I)
 verrou = asyncio.Lock()  # un lien à la fois : deux clics en même temps ne prennent pas le même numéro
 
@@ -26,20 +25,6 @@ async def api(session, methode, corps=None):
         except ValueError:
             data = None
         return r.status, data if isinstance(data, dict) else {}
-
-def code(adresse):
-    """« https://onlyfans.com/stellaaprivate/c12 » -> « stellaaprivate/c12 » : le lien de suivi OnlyFans derrière un lien PRIME Link."""
-    m = re.search(r"onlyfans\.com/([^/?#\s]+)/(c\d+)", adresse or "", re.I)
-    return f"{m[1]}/{m[2]}".lower() if m else None
-
-async def tous():
-    """Tous les liens PRIME Link."""
-    entetes = {"Authorization": f"Bearer {os.environ.get('PRIME_LINK_KEY', '').strip()}", "User-Agent": "PRIME-VIDEO-bot"}
-    async with aiohttp.ClientSession(headers=entetes, timeout=aiohttp.ClientTimeout(total=20)) as s:
-        statut, data = await api(s, "GET")
-    if statut != 200 or "links" not in data:
-        raise Erreur(f"PRIME Link a répondu une erreur {statut}.")
-    return data["links"]
 
 def propre(nom):
     """Pour comparer deux noms : « @Lucas_229 » et « lucas_229 » sont le même VA."""
@@ -68,7 +53,7 @@ async def creer_lien(saisie):
             if statut != 201:
                 raise Erreur(lien.get("error") or f"PRIME Link a répondu une erreur {statut}.")
             import subs
-            subs.memoire.pop("prime", None)  # le VA peut voir ses subs tout de suite
+            subs.memoire.clear()  # le VA peut voir ses subs tout de suite
             return lien, True
     except (aiohttp.ClientError, asyncio.TimeoutError) as ex:
         print("PRIME Link:", repr(ex))

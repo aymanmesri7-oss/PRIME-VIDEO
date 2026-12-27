@@ -1,6 +1,6 @@
 """Classement, total de la saison et objectif du jour : PRIME poste une image par salon et la change toute seule."""
 import asyncio, os
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 import discord
 from discord.ext import tasks
 import bureau
@@ -17,36 +17,15 @@ TEXTES = {
 }
 OBJECTIFS = [100, 200, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000]  # subs par jour
 MOIS = "JANVIER FÉVRIER MARS AVRIL MAI JUIN JUILLET AOÛT SEPTEMBRE OCTOBRE NOVEMBRE DÉCEMBRE".split()
-lus, affiche = {}, {}  # {lien: (nombre de subs, fans)} ; {image: ce qu'elle montre}
+affiche = {}  # {image: ce qu'elle montre}
 
 def viser(fait):
     """L'objectif du jour, d'après les subs de la veille : 10 -> 100, 500 -> 1 000. Une moins bonne journée le fait redescendre."""
     return next((o for o in OBJECTIFS if o > fait), OBJECTIFS[-1])
 
-async def dates(guild):
-    """-> {nom d'utilisateur: dates de ses subs}, pour les membres et les VA de PRIME Link."""
-    if not subs.cle():  # pas encore de clé : les images s'affichent à zéro
-        return {}
-    suivi = (await subs.liens_suivi())[1]
-    a_qui = await subs.relies(suivi)
-    connus = {m.name.lower() for m in guild.members}
-    if "prime" in subs.memoire:
-        connus |= {(l.get("name") or "").strip().removeprefix("@").lower() for l in subs.memoire["prime"][1]}
-    equipe = {}
-    async with subs.ouvrir() as s:
-        for l in suivi:
-            if (qui := a_qui[str(l["id"])]) not in connus:
-                continue
-            n = l.get("subCount")
-            if n is None or lus.get(l["id"], (None,))[0] != n:  # on ne relit que les liens qui ont bougé
-                lus[l["id"]] = n, await subs.lire(s, "linkfans", creatorId=l["creatorId"], linkType="TRACKING", linkId=l["id"])
-            equipe.setdefault(qui, {}).update({f["fanId"]: subs.date(f["subscribedTime"]) for f in lus[l["id"]][1]})
-    return {qui: list(fans.values()) for qui, fans in equipe.items()}
-
-def ordre(equipe, debut, fin):
-    """-> [(nom, subs)] du premier au dernier. À égalité, le premier arrivé au score passe devant."""
-    compte = {qui: [d for d in ds if debut <= d < fin] for qui, ds in equipe.items()}
-    return [(qui, len(ds)) for qui, ds in sorted(compte.items(), key=lambda x: (-len(x[1]), max(x[1], default=fin), x[0])) if ds]
+def ordre(scores):
+    """-> les noms du premier au dernier, sans ceux qui sont à zéro."""
+    return [qui for qui, n in sorted(scores.items(), key=lambda x: (-x[1], x[0])) if n > 0]
 
 async def photo(membre):
     try:
@@ -75,31 +54,28 @@ async def montrer(prime, nom, etat, dessin):
 
 async def actualiser(prime, guild, maintenant=None):
     maintenant = maintenant or datetime.now(subs.PARIS)
-    equipe = await dates(guild)
-    demain = maintenant + timedelta(days=1)
-    debut = (periode := subs.saison(maintenant)) and periode[0] or subs.DEPUIS
+    periode, avant = subs.saison(maintenant), maintenant.date() - timedelta(days=1)
+    corps, deux_jours = await subs.lire(periode and periode[0].date()), await subs.lire(avant)
     # le classement : l'équipe sans les admins
     joueurs = {m.name.lower(): m for m in guild.members if not m.bot and not m.guild_permissions.administrator}
-    va = {qui: ds for qui, ds in equipe.items() if qui in joueurs}
-    top = ordre(va, debut, demain)[:10]
-    hier = [qui for qui, _ in ordre(va, debut, maintenant - timedelta(days=1))]
-    lignes = [(bureau.prenom(joueurs[q].display_name, q).title(), n, subs.rang(guild, n), hier.index(q) - i if q in hier else None) for i, (q, n) in enumerate(top)]
+    va = {qui: x for qui, x in subs.par_va(corps).items() if qui in joueurs}
+    top, hier = ordre({q: n for q, (n, _) in va.items()})[:10], ordre({q: n - jour for q, (n, jour) in va.items()})
+    lignes = [(bureau.prenom(joueurs[q].display_name, q).title(), va[q][0], subs.rang(guild, va[q][0]), hier.index(q) - i if q in hier else None) for i, q in enumerate(top)]
     async def classement():
-        photos = [await photo(joueurs[q]) for q, _ in top]
+        photos = [await photo(joueurs[q]) for q in top]
         return await asyncio.to_thread(tableaux.classement, [(l[0], p, *l[1:]) for l, p in zip(lignes, photos)])
     # la saison : tout le monde ensemble
     objectif = int(os.environ.get("OBJECTIF_SAISON", "").strip() or 14000)
     if periode:
-        numero = (debut.replace(tzinfo=None) - subs.depart()) // subs.QUINZAINE + 1
-        vue = numero, (maintenant.date() - debut.date()).days + 1, sum(n for _, n in ordre(equipe, debut, demain)), objectif
+        numero = (periode[0].replace(tzinfo=None) - subs.depart()) // subs.QUINZAINE + 1
+        vue = numero, (maintenant.date() - periode[0].date()).days + 1, corps["total"], objectif
     else:
         d = subs.depart()
         vue = 1, 0, (d.date() - maintenant.date()).days, objectif, f"{'1ER' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
-    minuit = datetime.combine(maintenant.date(), time(), subs.PARIS)
-    veille = datetime.combine(maintenant.date() - timedelta(days=1), time(), subs.PARIS)
-    fait, hier_fait = (sum(n for _, n in ordre(equipe, *bornes)) for bornes in ((minuit, demain), (veille, minuit)))
+    fait = deux_jours["today"]
+    hier_fait = deux_jours["total"] - fait
     jour = fait, viser(hier_fait), hier_fait, viser(fait)
-    for nom, etat, dessin in (("classement", [(l, str(joueurs[q].display_avatar)) for l, (q, _) in zip(lignes, top)], classement),
+    for nom, etat, dessin in (("classement", [(l, str(joueurs[q].display_avatar)) for l, q in zip(lignes, top)], classement),
                               ("saison", vue, lambda: asyncio.to_thread(tableaux.saison, *vue)),
                               ("objectif", jour, lambda: asyncio.to_thread(tableaux.objectif, *jour))):
         try:
@@ -107,7 +83,7 @@ async def actualiser(prime, guild, maintenant=None):
         except discord.HTTPException as ex:  # un salon fermé ne bloque pas les autres
             print("Affichage:", nom, repr(ex))
 
-@tasks.loop(minutes=11)  # les liens Infloww sont gardés 10 minutes
+@tasks.loop(minutes=5)
 async def boucle(prime):
     guild = prime.get_guild(rangs.SERVEUR_ID)
     if not guild:

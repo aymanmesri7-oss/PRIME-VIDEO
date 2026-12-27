@@ -93,7 +93,7 @@ async def poster(salon, modele, ancien=None):
         if couleur == messages.OR:
             bouton.style = discord.ButtonStyle.secondary
         vue.children[0].add_item(discord.ui.ActionRow(bouton))
-    if modele == "Découvre tes subs" and subs.cle():  # sans la clé Infloww, le bouton ne servirait à rien
+    if modele == "Découvre tes subs" and subs.cle():  # sans la clé PRIME Link, le bouton ne servirait à rien
         vue.children[0].add_item(discord.ui.ActionRow(subs.BoutonSubs(messages.emojis(salon.guild, ":prime_courbe:"))))
     if modele == "Qui t'a invité":
         vue.children[0].add_item(discord.ui.ActionRow(invitation.ChoixParrain())).add_item(discord.ui.ActionRow(invitation.Personne()))

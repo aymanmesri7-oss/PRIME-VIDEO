@@ -1,21 +1,18 @@
-"""python test_affichage.py : faux Infloww et faux salons."""
+"""python test_affichage.py : faux PRIME Link et faux salons."""
 import asyncio, os
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from types import SimpleNamespace as N
 from unittest.mock import AsyncMock
-os.environ.update(INFLOWW_KEY="x", INFLOWW_OID="1"); os.environ.pop("PRIME_LINK_KEY", None); os.environ.pop("SAISON_DEBUT", None)
+os.environ.pop("SAISON_DEBUT", None)
 import affichage as a, subs, tableaux
 
 T = datetime(2027, 1, 20, 15, tzinfo=subs.PARIS)  # saison 2, jour 3
-H = lambda h, k=0: (T - timedelta(hours=h, seconds=k)).isoformat()
-LIENS = [{"id": i, "name": q, "subCount": 1, "creatorId": "9", "adresse": None} for i, q in enumerate(("lucas", "marie", "ayman", "inconnu", "va3"))]
-FANS = {0: [H(30, k) for k in range(5)], 1: [H(30)] + [H(1, k) for k in range(8)], 2: [H(2)], 3: [H(1)] * 9, 4: []}
-FANS[0].append((T - timedelta(days=10)).isoformat())  # saison d'avant : ne compte pas
+L = lambda **k: [{"name": q, "subs": n, "today": j} for q, (n, j) in k.items()]
+SAISON = {"total": 24, "today": 17, "ranking": L(Marie=(9, 8), lucas=(5, 0), ayman=(1, 0), inconnu=(9, 9), va3=(0, 0))}
+HIER = {"total": 23, "today": 17, "ranking": []}
 appels, vus = [], {}
-async def lire(s, chemin, linkId=None, **_):
-    appels.append(linkId); return [{"fanId": f"{linkId}-{i}", "subscribedTime": d} for i, d in enumerate(FANS[linkId])]
-async def liens_suivi(): return [], LIENS
-subs.lire, subs.liens_suivi = lire, liens_suivi
+async def lire(depuis=None): appels.append(depuis); return HIER if depuis == date(2027, 1, 19) else SAISON
+subs.lire = lire
 for n in ("classement", "saison", "objectif"):
     def espion(*x, n=n, vrai=getattr(tableaux, n)): vus[n] = x; return vrai(*x)
     setattr(tableaux, n, espion)
@@ -37,14 +34,13 @@ async def test():
     assert [a.viser(n) for n in (0, 10, 100, 500, 999, 20000)] == [100, 100, 200, 1000, 1000, 10000]
     await a.actualiser(prime, guild, T)
     assert [(l[0], l[2], l[4]) for l in vus["classement"][0]] == [("Marie", 9, 1), ("Lucas", 5, -1)], vus["classement"]  # sans l'admin ni l'inconnu
-    assert vus["saison"] == (2, 3, 15, 14000) and vus["objectif"] == (9, 100, 6, 100), vus
-    assert 3 not in appels and all(s.envois == 1 and s.vieux.delete.called for s in salons.values())
+    assert vus["saison"] == (2, 3, 24, 14000) and vus["objectif"] == (17, 100, 6, 100), vus
+    assert appels == [date(2027, 1, 18), date(2027, 1, 19)] and all(s.envois == 1 and s.vieux.delete.called for s in salons.values())
     for s in salons.values(): s.messages.remove(s.vieux)
-    n = len(appels); await a.actualiser(prime, guild, T); assert len(appels) == n and all(not s.messages[-1].edit.called for s in salons.values())  # rien de neuf : on ne touche à rien
-    FANS[2].append(H(0, 5)); LIENS[2]["subCount"] = 2; await a.actualiser(prime, guild, T)
-    assert len(appels) == n + 1 and [salons[a.SALONS[k]].messages[-1].edit.called for k in a.SALONS] == [False, True, True] and all(s.envois == 1 for s in salons.values())
-    await a.actualiser(prime, guild, datetime(2026, 12, 26, 20, tzinfo=subs.PARIS)); assert vus["saison"] == (1, 0, 9, 14000, "4 JANVIER") and vus["objectif"][0] == 0
-    del os.environ["INFLOWW_KEY"]; assert await a.dates(guild) == {}
+    await a.actualiser(prime, guild, T); assert all(not s.messages[-1].edit.called for s in salons.values())  # rien de neuf : on ne touche à rien
+    SAISON["total"] = 25; HIER.update(total=24, today=18); await a.actualiser(prime, guild, T)
+    assert [salons[a.SALONS[k]].messages[-1].edit.called for k in a.SALONS] == [False, True, True] and all(s.envois == 1 for s in salons.values())
+    await a.actualiser(prime, guild, datetime(2026, 12, 26, 20, tzinfo=subs.PARIS)); assert vus["saison"] == (1, 0, 9, 14000, "4 JANVIER") and appels[-2:] == [None, date(2026, 12, 25)]
 asyncio.run(test())
 for n in (0, 1, 24, 25, 99, 100, 5000): tableaux.objectif(n, 100, n, a.viser(n))
 for j in range(15): tableaux.saison(1, j, j * 1100, 14000, "4 JANVIER")
