@@ -3,6 +3,7 @@ import asyncio, re
 import discord
 from discord import app_commands
 import affichage
+import saisons
 import arrivee
 import invitation
 import liens
@@ -38,7 +39,7 @@ class Prime(discord.Client):
         self.estelle = estelle
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(BoutonInviter()).add_item(subs.BoutonSubs()))
+        self.add_view(discord.ui.View(timeout=None).add_item(BoutonInviter()).add_item(subs.BoutonSubs()).add_item(saisons.Demarrer()).add_item(saisons.Arreter()))
         await self.tree.sync()
         await messages.charger_emojis(self)
 

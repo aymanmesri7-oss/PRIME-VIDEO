@@ -1,6 +1,7 @@
 """« VOIR MES SUBS » : chaque VA voit ses abonnés (comptés par PRIME Link) et sa paie. Son lien porte son nom d'utilisateur Discord."""
 import asyncio, io, os, re, time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 import aiohttp
 import discord
@@ -27,35 +28,36 @@ def prix(n):
 def dollars(centimes):
     return carte_subs.nombre(centimes // 100) + (f",{centimes % 100:02}" if centimes % 100 else "") + " $"
 
-def depart():
-    """Premier jour de la saison 1 : la variable SAISON_DEBUT (AAAA-MM-JJ), sinon le lundi 4 janvier 2027."""
-    try:
-        return datetime.fromisoformat(os.environ.get("SAISON_DEBUT", "").strip() or "2027-01-04").replace(tzinfo=None)
-    except ValueError:
-        raise Erreur("SAISON_DEBUT est mal écrit sur Railway. Il faut une date comme 2027-01-04.")
+class Saison(NamedTuple):
+    numero: int
+    debut: datetime
+    fin: datetime
+
+courante = ...  # la Saison du panneau (saisons.py), None s'il n'y en a pas encore, ... tant que PRIME ne l'a pas relue
 
 def saison(maintenant=None):
-    """-> (début, fin) de la quinzaine en cours, ou None avant la saison 1."""
-    maintenant = (maintenant or datetime.now(PARIS)).astimezone(PARIS).replace(tzinfo=None)
-    if maintenant < depart():
-        return None
-    debut = depart() + (maintenant - depart()) // QUINZAINE * QUINZAINE
-    return debut.replace(tzinfo=PARIS), (debut + QUINZAINE).replace(tzinfo=PARIS)
+    """-> la saison en cours, ou la dernière finie tant qu'une autre n'a pas commencé ; None avant la première."""
+    if courante is ...:
+        raise Erreur("Le bot démarre. Réessaie dans une minute.")
+    return courante if courante and courante.debut <= (maintenant or datetime.now(PARIS)) else None
 
-async def lire(depuis=None):
-    """Les subs de chaque lien PRIME Link depuis ce jour (tous si None). PRIME Link lit sa base : aucun crédit FansAPI."""
+async def lire(depuis=None, jusqua=None):
+    """Les subs de chaque lien PRIME Link entre ces deux moments (tous si None). PRIME Link lit sa base : aucun crédit FansAPI."""
+    cherche = {k: d.astimezone(timezone.utc).isoformat(timespec="seconds") for k, d in (("from", depuis), ("to", jusqua)) if d}
     async with verrou:
-        if depuis not in memoire or time.monotonic() - memoire[depuis][0] > FRAICHEUR:
+        if (nom := str(cherche)) not in memoire or time.monotonic() - memoire[nom][0] > FRAICHEUR:
+            for vieux in [k for k, (lu, _) in memoire.items() if time.monotonic() - lu > FRAICHEUR]:
+                del memoire[vieux]
             try:
                 async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {cle()}", "User-Agent": "PRIME-VIDEO-bot"}, timeout=aiohttp.ClientTimeout(total=20)) as s:
-                    async with s.get(f"{liens.URL}/api/v1/subs", params={"from": f"{depuis:%Y-%m-%d}"} if depuis else {}) as r:
+                    async with s.get(f"{liens.URL}/api/v1/subs", params=cherche) as r:
                         corps = await r.json(content_type=None) if r.status == 200 else None
                         if not isinstance(corps, dict) or "ranking" not in corps:
                             raise Erreur("Clé PRIME Link refusée. Vérifie PRIME_LINK_KEY sur Railway." if r.status == 401 else f"PRIME Link a répondu une erreur {r.status}.")
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as ex:
                 raise Erreur(f"PRIME Link ne répond pas ({type(ex).__name__}).")
-            memoire[depuis] = time.monotonic(), corps
-        return memoire[depuis][1]
+            memoire[nom] = time.monotonic(), corps
+        return memoire[nom][1]
 
 def par_va(corps):
     """-> {nom d'utilisateur: (subs, dont aujourd'hui)}, tous ses liens ensemble."""
@@ -82,7 +84,7 @@ async def montrer(it):
     await it.response.defer(ephemeral=True, thinking=True)
     try:
         periode = saison()
-        corps = await lire(periode and periode[0].date())
+        corps = await lire(*(periode[1:] if periode else ()))
         siens = par_va(corps).get(it.user.name.lower())
         if siens:
             try:
@@ -95,7 +97,7 @@ async def montrer(it):
         return await it.followup.send("❌ Petit souci, réessaie dans quelques minutes.", ephemeral=True)
     if not siens:
         return await it.followup.send("⏳ Ton lien n'est pas encore relié. Écris-le dans ton bureau, on s'en occupe.", ephemeral=True)
-    quand = f"Du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}. " if periode else ""
+    quand = f"Saison {periode.numero}, du {periode.debut:%d/%m} au {periode.fin:%d/%m}. " if periode else ""
     await it.followup.send(f"-# {quand}Mis à jour {heure(corps) or 'il y a peu'}.", file=discord.File(io.BytesIO(image), "mes_subs.webp"), ephemeral=True)
 
 async def etat(it):
@@ -106,12 +108,12 @@ async def etat(it):
     memoire.clear()
     try:
         periode = saison()
-        corps = await lire(periode and periode[0].date())
+        corps = await lire(*(periode[1:] if periode else ()))
     except Erreur as ex:
         return await it.followup.send(f"❌ {ex}", ephemeral=True)
     membres = {m.name.lower() for m in it.guild.members}
     lignes = [f"❌ {corps['error']}" if corps.get("error") else f"✅ Subs lus {heure(corps)}" if heure(corps) else "⏳ PRIME Link n'a pas encore lu les subs.",
-              f"📅 Quinzaine : du {periode[0]:%d/%m} au {periode[1] - timedelta(days=1):%d/%m}" if periode else f"📅 La saison 1 démarre le {depart():%d/%m}. D'ici là, je compte tous les subs.",
+              f"📅 Saison {periode.numero} : du {periode.debut:%d/%m %H:%M} au {periode.fin:%d/%m %H:%M}" if periode else "📅 Aucune saison n'a commencé : je compte tous les subs.",
               f"👥 Total : **{corps['total']}** subs, dont **{corps['today']}** aujourd'hui"]
     for qui, (n, jour) in sorted(par_va(corps).items(), key=lambda x: (-x[1][0], x[0]))[:40]:
         lignes.append(f"{'✅' if qui in membres else '⚠️'} `{qui}` : {n} subs (+{jour})" + ("" if qui in membres else " (aucun membre avec ce nom d'utilisateur)"))

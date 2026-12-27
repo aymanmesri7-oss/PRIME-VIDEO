@@ -6,6 +6,7 @@ from discord.ext import tasks
 import bureau
 import messages
 import rangs
+import saisons
 import subs
 import tableaux
 
@@ -54,8 +55,8 @@ async def montrer(prime, nom, etat, dessin):
 
 async def actualiser(prime, guild, maintenant=None):
     maintenant = maintenant or datetime.now(subs.PARIS)
-    periode, avant = subs.saison(maintenant), maintenant.date() - timedelta(days=1)
-    corps, deux_jours = await subs.lire(periode and periode[0].date()), await subs.lire(avant)
+    periode, minuit = subs.saison(maintenant), maintenant.replace(hour=0, minute=0, second=0, microsecond=0)
+    corps, deux_jours = await subs.lire(*(periode[1:] if periode else ())), await subs.lire(minuit - timedelta(days=1))
     # le classement : l'équipe sans les admins
     joueurs = {m.name.lower(): m for m in guild.members if not m.bot and not m.guild_permissions.administrator}
     va = {qui: x for qui, x in subs.par_va(corps).items() if qui in joueurs}
@@ -67,11 +68,13 @@ async def actualiser(prime, guild, maintenant=None):
     # la saison : tout le monde ensemble
     objectif = int(os.environ.get("OBJECTIF_SAISON", "").strip() or 14000)
     if periode:
-        numero = (periode[0].replace(tzinfo=None) - subs.depart()) // subs.QUINZAINE + 1
-        vue = numero, (maintenant.date() - periode[0].date()).days + 1, corps["total"], objectif
+        jour = min((min(maintenant, periode.fin) - periode.debut).days + 1, 14)
+        vue = periode.numero, jour, corps["total"], objectif
+    elif prochaine := subs.courante:
+        d = prochaine.debut
+        vue = prochaine.numero, 0, (d.date() - maintenant.date()).days, objectif, f"{'1ER' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
     else:
-        d = subs.depart()
-        vue = 1, 0, (d.date() - maintenant.date()).days, objectif, f"{'1ER' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
+        vue = 1, 0, None, objectif
     fait = deux_jours["today"]
     hier_fait = deux_jours["total"] - fait
     jour = fait, viser(hier_fait), hier_fait, viser(fait)
@@ -89,6 +92,9 @@ async def boucle(prime):
     if not guild:
         return
     try:
+        await saisons.tenir(prime, guild)
+        if subs.courante is ...:  # pas de salon « saison » : comme s'il n'y en avait pas encore
+            subs.courante = None
         await actualiser(prime, guild)
     except Exception as ex:  # lecture en panne : les images d'avant restent, on réessaie au tour suivant
         print("Affichage:", repr(ex))

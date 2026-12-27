@@ -120,11 +120,11 @@ def classement(top):
     return sortir(im)
 
 def saison(numero, jour, subs, but, depart=None):
-    """jour : 1 à 14, ou 0 avant le départ (depart : la date en toutes lettres, subs : les jours qui restent)."""
+    """jour : 1 à 14, ou 0 avant le départ (depart : la date en toutes lettres, subs : les jours qui restent, None si rien n'est prévu)."""
     im = Image.open(DOSSIER / f"saison_{jour}.webp").convert("RGB")
     d = ImageDraw.Draw(im)
     relief(im, 600, 403, f"SAISON {numero}", 74, 520, -1, 8, 3)
-    relief(im, 593, 560, nombre(subs) if jour else f"J-{subs}", 216, 640, -9, 15, 3)
+    relief(im, 593, 560, nombre(subs) if jour else "BIENTÔT" if subs is None else f"J-{subs}" if subs else "JOUR J", 216, 640, -9 if jour or subs else -2, 15, 3)
     part = min(1, subs / but) if jour else 0
     if part:
         barre(im, "saison_barre", 83, 1193, 1004 * part)
@@ -134,7 +134,7 @@ def saison(numero, jour, subs, but, depart=None):
     if part < 1:
         poser(im, "gemme_saison", 83 + 1004 * part if part else 125, 1226)
     p = police("InterDisplay-Black", 58)
-    if not jour:
+    if not jour and depart:
         texte = [("DÉPART LE ", BLANC), (depart, "#ff8d99")]
     elif part < 1:
         texte = [("OBJECTIF ", BLANC), (f"{nombre(but)} SUBS", "#ff8d99")]
