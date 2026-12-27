@@ -123,7 +123,7 @@ class Formulaire(discord.ui.Modal):
         except discord.HTTPException as ex:
             print("Saisons:", repr(ex))
             return await it.followup.send("❌ Discord a refusé de changer le panneau. Rien n'a changé, réessaie.", ephemeral=True)
-        await it.followup.send(f"✅ **{etat(s, maintenant)}**\nDu <t:{int(s.debut.timestamp())}:f> au <t:{int(s.fin.timestamp())}:f>.\n-# Les images des salons changent dans 5 minutes au plus.", ephemeral=True)
+        await it.followup.send(f"✅ **{etat(s, maintenant)}**\nDu <t:{int(s.debut.timestamp())}:f> au <t:{int(s.fin.timestamp())}:f>.\n-# Les images des salons changent dans 2 minutes au plus.", ephemeral=True)
 
 class Demarrer(discord.ui.Button):
     def __init__(self):

@@ -86,7 +86,7 @@ async def actualiser(prime, guild, maintenant=None):
         except discord.HTTPException as ex:  # un salon fermé ne bloque pas les autres
             print("Affichage:", nom, repr(ex))
 
-@tasks.loop(minutes=5)
+@tasks.loop(minutes=2)
 async def boucle(prime):
     guild = prime.get_guild(rangs.SERVEUR_ID)
     if not guild:
