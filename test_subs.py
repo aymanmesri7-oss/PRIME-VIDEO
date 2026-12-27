@@ -40,10 +40,11 @@ async def repondre(r):
     liste = modeles if ou == "creators" else FANS if q["linkId"] == "3" else []
     i = int(q.get("cursor") or 0); return web.json_response({"data": {"list": liste[i:i + 100]}, "hasMore": i + 100 < len(liste), "cursor": str(i + 100)})
 
+RECUS, PANNE = [], {}
 PRIME = [{"alias": "stella1", "name": "arza57", "url": "u", "destination": "https://onlyfans.com/javi/c1"}]
 async def prime_link(r):
     if r.method == "GET": return web.json_response({"links": PRIME})
-    d = await r.json(); PRIME.append({**d, "url": "u/" + d["alias"]}); return web.json_response(PRIME[-1], status=201)
+    d = await r.json(); RECUS.append(d); PRIME.append({**d, "url": "u/" + d["alias"], "destination": f"https://onlyfans.com/Javi/c{(502, 510, 77, 78)[len(RECUS) - 1]}", **PANNE}); return web.json_response(PRIME[-1], status=201)
 
 def clic(nom, admin=True):
     g = N(get_role=lambda i: ROLES.get(i) and N(name=ROLES[i]), members=[N(name="koffi229")])
@@ -57,12 +58,14 @@ async def test():
     assert appels.count("creators") == 1 and appels.count("linkfans") == 2  # 5 clics, une seule lecture (2 pages)
     i = clic("autre"); await s.montrer(i); assert "pas encore relié" in i.followup.send.call_args.args[0]
     i = clic("boss"); await s.etat(i); t = i.followup.send.call_args.args[0]; assert "Javi" in t and "✅ `koffi229`" in t and "libres pour les prochains VA : **2**" in t and "⚠️ `inconnu`" in t
-    # créer-un-lien : chaque VA prend un lien de suivi du stock, le plus petit numéro d'abord, jamais le même
-    os.environ["PRIME_LINK_KEY"] = "x"; a, b, c = [await s.liens.reponse(n) for n in ("Lucas", "marie", "@lucas")]
-    assert [l["destination"] for l in PRIME[1:]] == ["https://onlyfans.com/Javi/c502", "https://onlyfans.com/Javi/c510"] and "déjà" in c
-    assert "zed" in await s.liens.reponse("zed") and PRIME.pop()["destination"] == s.liens.DESTINATION  # plus de réserve : lien commun, comme avant
-    p = await s.liens.reponse("paul", " onlyfans.com/Javi/c77?x=1 "); assert "paul" in p and PRIME[-1]["destination"] == "https://onlyfans.com/javi/c77"
-    assert "déjà celui de **paul**" in await s.liens.reponse("zoe", "https://onlyfans.com/javi/c77") and "pas bon" in await s.liens.reponse("zoe", "https://onlyfans.com/javi") and len(PRIME) == 4
+    # créer-un-lien : une page modèle au hasard, le nom tel quel, jamais de destination envoyée
+    os.environ["PRIME_LINK_KEY"] = "x"; L = s.liens; a, b, c = [await L.reponse(n) for n in ("Lucas", " Marie ", "@lucas")]
+    assert [(d["name"], d["alias"]) for d in RECUS] == [("Lucas", "stella2"), ("Marie", "stella3")] and "déjà" in c and "⚠️" not in a + b and "u/stella2" in a
+    assert all(set(d) == {"from", "alias", "name"} and d["from"] in L.MODELES for d in RECUS)
+    PANNE.update(warning="Lien créé sans lien de suivi : plus de crédits"); r = await L.reponse("zed"); assert "plus de crédits" in r and "sans lien de suivi" in r and "u/stella4" in r and len(RECUS) == 3
+    PANNE.clear(); PANNE.update(destination="https://onlyfans.com/javi"); r = await L.reponse("zoe"); assert "sans lien de suivi" in r and "onlyfans.com/javi" in r and len(RECUS) == 4
+    PANNE.clear(); assert "Colle le pseudo" in await L.reponse(" @ ") and len(RECUS) == 4
+    tirages = [L.random.choice(L.MODELES) for _ in range(5000)]; assert len(L.MODELES) == 5 and all(850 < tirages.count(m) < 1150 for m in L.MODELES)
     FANS_AVANT = appels.count("linkfans"); assert await s.compter("lucas", None) == [] and appels.count("linkfans") == FANS_AVANT + 1  # relié par PRIME Link
     assert await s.compter("koffi229", None) and await s.compter("arza57", None) is None
     i = clic("boss"); await s.etat(i); t = i.followup.send.call_args.args[0]; assert "VA : **0**" in t and "`lucas`" in t and "`marie`" in t

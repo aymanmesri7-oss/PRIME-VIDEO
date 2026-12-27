@@ -1,14 +1,14 @@
-"""Bouton « CRÉER UN LIEN » (admins) : copie la page modèle de PRIME Link au nom du VA."""
-import asyncio, os, re
+"""Bouton « CRÉER UN LIEN » (admins) : copie au hasard une des pages modèles de PRIME Link au nom du VA."""
+import asyncio, os, random, re
 import aiohttp
 import discord
 
 URL = os.environ.get("PRIME_LINK_URL", "https://app.heyyybio.com").rstrip("/")
-MODELE = os.environ.get("MODELE", "stella1")  # alias de la page à dupliquer (lien « arza57 »)
-DESTINATION = os.environ.get("DESTINATION", "https://onlyfans.com/stellaaprivate/c1")
+MODELES = ("stella1", "eaTT3k", "UD4pqb", "v51xXm", "jByUDy")  # pages 1 à 5, en test : chacune a la même chance
 SALON = "créer-un-lien"
-PREFIXE = MODELE.rstrip("0123456789")
+PREFIXE = "stella"
 STOCK = re.compile(r"va[ _-]?\d+", re.I)  # liens de suivi préparés dans Infloww : va1, va2, va3...
+SUIVI = re.compile(r"https://onlyfans\.com/[^/?#\s]+/c\d+", re.I)
 verrou = asyncio.Lock()  # un lien à la fois : deux clics en même temps ne prennent pas le même numéro
 
 class Erreur(Exception):
@@ -32,28 +32,6 @@ def code(adresse):
     m = re.search(r"onlyfans\.com/([^/?#\s]+)/(c\d+)", adresse or "", re.I)
     return f"{m[1]}/{m[2]}".lower() if m else None
 
-async def destination(deja, colle=""):
-    """Le lien OnlyFans collé par l'admin, sinon le premier lien de suivi du stock que personne n'utilise : chaque VA a le sien, donc ses subs sont comptés."""
-    import subs
-    if colle.strip():
-        if not (c := code(colle)):
-            raise Erreur("Ce lien OnlyFans n'est pas bon. Il doit ressembler à `https://onlyfans.com/stellaaprivate/c3`.")
-        if prises := [l for l in deja if code(l.get("destination")) == c]:
-            raise Erreur(f"Ce lien OnlyFans est déjà celui de **{discord.utils.escape_markdown(prises[0]['name'] or prises[0]['alias'])}**. Il en faut un par VA, sinon leurs subs se mélangent.")
-        return f"https://onlyfans.com/{c}"
-    if not subs.cle():
-        return DESTINATION
-    try:
-        suivis = (await subs.liens_suivi())[1]
-    except subs.Erreur as ex:  # Infloww en panne ou essai terminé : on peut quand même créer des liens
-        print("Infloww:", ex)
-        return DESTINATION
-    pris = {code(l.get("destination")) for l in deja}
-    libres = [l for l in suivis if STOCK.fullmatch((l.get("name") or "").strip()) and l["adresse"] and code(l["adresse"]) not in pris]
-    if not libres:
-        return DESTINATION  # comme avant : le lien commun, la réponse prévient que les subs ne sont pas comptés
-    return min(libres, key=lambda l: int(re.search(r"\d+", l["name"])[0]))["adresse"]
-
 async def tous():
     """Tous les liens PRIME Link."""
     entetes = {"Authorization": f"Bearer {os.environ.get('PRIME_LINK_KEY', '').strip()}", "User-Agent": "PRIME-VIDEO-bot"}
@@ -63,26 +41,30 @@ async def tous():
         raise Erreur(f"PRIME Link a répondu une erreur {statut}.")
     return data["links"]
 
-async def creer_lien(saisie, colle=""):
+def propre(nom):
+    """Pour comparer deux noms : « @Lucas_229 » et « lucas_229 » sont le même VA."""
+    return (nom or "").strip().removeprefix("@").strip().lower()
+
+async def creer_lien(saisie):
     """-> (lien, nouveau)"""
-    pseudo = saisie.strip().removeprefix("@").strip()
-    if not pseudo:
+    pseudo = saisie.strip()
+    if not propre(pseudo):
         raise Erreur("Colle le pseudo du VA.")
     cle = os.environ.get("PRIME_LINK_KEY", "").strip()
     if not cle:
         raise Erreur("Il manque la variable PRIME_LINK_KEY sur Railway.")
     entetes = {"Authorization": f"Bearer {cle}", "User-Agent": "PRIME-VIDEO-bot"}
     try:
-        async with verrou, aiohttp.ClientSession(headers=entetes, timeout=aiohttp.ClientTimeout(total=20)) as s:
+        async with verrou, aiohttp.ClientSession(headers=entetes, timeout=aiohttp.ClientTimeout(total=90)) as s:  # PRIME Link attend OnlyFans avant de répondre
             statut, data = await api(s, "GET")
             if statut == 401:
                 raise Erreur("Clé PRIME Link refusée. Vérifie PRIME_LINK_KEY sur Railway.")
             if statut != 200 or "links" not in data:
                 raise Erreur(f"PRIME Link a répondu une erreur {statut}.")
             for lien in data["links"]:
-                if (lien["name"] or "").lower() == pseudo.lower():
+                if propre(lien["name"]) == propre(pseudo):
                     return lien, False
-            statut, lien = await api(s, "POST", {"from": MODELE, "alias": alias_suivant(data["links"]), "name": pseudo, "destination": await destination(data["links"], colle)})
+            statut, lien = await api(s, "POST", {"from": random.choice(MODELES), "alias": alias_suivant(data["links"]), "name": pseudo})
             if statut != 201:
                 raise Erreur(lien.get("error") or f"PRIME Link a répondu une erreur {statut}.")
             import subs
@@ -92,13 +74,16 @@ async def creer_lien(saisie, colle=""):
         print("PRIME Link:", repr(ex))
         raise Erreur("PRIME Link ne répond pas. Réessaie dans une minute.")
 
-async def reponse(saisie, colle=""):
+async def reponse(saisie):
     try:
-        lien, nouveau = await creer_lien(saisie, colle)
+        lien, nouveau = await creer_lien(saisie)
     except Erreur as ex:
         return f"❌ {ex}"
     nom = discord.utils.escape_markdown(lien["name"] or lien["alias"])
-    return f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.") + ("\n-# Lien OnlyFans commun : ses subs ne sont pas comptés à part." if os.environ.get("INFLOWW_TOKEN") and code(lien.get("destination")) == code(DESTINATION) else "")
+    texte = f"# {nom}\n```{lien['url']}```" + ("" if nouveau else "\n⚠️ Il avait déjà ce lien.")
+    if nouveau and (lien.get("warning") or not SUIVI.fullmatch(lien.get("destination") or "")):
+        texte += f"\n⚠️ **La page est créée, mais sans lien de suivi OnlyFans.** Ne la recrée pas.\n{lien.get('warning') or 'Adresse reçue : ' + str(lien.get('destination'))}"
+    return texte
 
 async def admin(it):
     if it.permissions.administrator:
@@ -119,15 +104,19 @@ def qui(guild, saisie):
 
 class Formulaire(discord.ui.Modal, title="Créer un lien"):
     pseudo = discord.ui.TextInput(label="Colle le pseudo du VA", max_length=33)
-    onlyfans = discord.ui.TextInput(label="Son lien OnlyFans (facultatif)", placeholder="https://onlyfans.com/stellaaprivate/c3", required=False, max_length=200)
 
     async def on_submit(self, it: discord.Interaction):
         if await admin(it):
             await it.response.defer(thinking=True)
             va = qui(it.guild, self.pseudo.value)
-            texte = await reponse(va.name if va else self.pseudo.value, self.onlyfans.value)
-            if not texte.startswith("❌"):  # le lien porte le nom d'utilisateur Discord : c'est lui qui relie les subs au VA
-                texte += f"\n✅ Relié à {va.mention}" if va else "\n⚠️ Personne avec ce nom ici : il ne pourra pas voir ses subs. Mets son nom d'utilisateur Discord."
+            texte = await reponse(self.pseudo.value)
+            if not texte.startswith("❌"):  # c'est le nom d'utilisateur Discord qui relie les subs au VA
+                if va and va.name.lower() == propre(self.pseudo.value):
+                    texte += f"\n✅ Relié à {va.mention}"
+                elif va:
+                    texte += f"\n⚠️ Son nom d'utilisateur Discord est `{va.name}` : avec ce nom de lien, {va.mention} ne pourra pas voir ses subs."
+                else:
+                    texte += "\n⚠️ Personne avec ce nom ici : il ne pourra pas voir ses subs. Mets son nom d'utilisateur Discord."
             await it.followup.send(texte, allowed_mentions=discord.AllowedMentions.none())
 
 class BoutonLien(discord.ui.Button):
@@ -137,24 +126,3 @@ class BoutonLien(discord.ui.Button):
     async def callback(self, it: discord.Interaction):
         if await admin(it):
             await it.response.send_modal(Formulaire())
-
-if __name__ == "__main__":  # test : PRIME_LINK_URL et PRIME_LINK_KEY d'un PRIME Link de test, jamais le vrai
-    assert alias_suivant([]) == "stella2"
-    assert alias_suivant([{"alias": a} for a in ("stella1", "stella9", "stella10", "stella_x", "autre99")]) == "stella11"
-    async def essai():
-        assert "stella2```" in await reponse(" @lucas_229 ")
-        assert "stella2```\n⚠️" in await reponse("Lucas_229")
-        assert "# jean.va\n" in (r := await reponse("jean.va")) and "stella3" in r
-        a, b, c = await asyncio.gather(reponse("va_a"), reponse("va_b"), reponse("va_a"))
-        assert "stella4" in a and "stella5" in b and "stella4```\n⚠️" in c
-        assert "stella1```" in await reponse("arza57")
-        lien, _ = await creer_lien("lucas_229")
-        assert (lien["type"], lien["destination"], lien["group"]) == ("landing", DESTINATION, "PRIME INSTAGRAM")
-        assert "Colle le pseudo" in await reponse(" @ ")
-        os.environ["PRIME_LINK_KEY"] = "fausse"
-        assert "refusée" in await reponse("x")
-        os.environ["PRIME_LINK_KEY"] = ""
-        assert "Il manque" in await reponse("x")
-    if URL.startswith("http://127.0.0.1"):
-        asyncio.run(essai())
-    print("test ok")
