@@ -92,7 +92,7 @@ class Formulaire(discord.ui.Modal, title="Créer un lien"):
 
     async def on_submit(self, it: discord.Interaction):
         if await admin(it):
-            await it.response.defer(thinking=True)
+            await it.response.defer(ephemeral=True, thinking=True)
             va = qui(it.guild, self.pseudo.value)
             texte = await reponse(self.pseudo.value)
             if not texte.startswith("❌"):  # c'est le nom d'utilisateur Discord qui relie les subs au VA
@@ -102,7 +102,7 @@ class Formulaire(discord.ui.Modal, title="Créer un lien"):
                     texte += f"\n⚠️ Son nom d'utilisateur Discord est `{va.name}` : avec ce nom de lien, {va.mention} ne pourra pas voir ses subs."
                 else:
                     texte += "\n⚠️ Personne avec ce nom ici : il ne pourra pas voir ses subs. Mets son nom d'utilisateur Discord."
-            await it.followup.send(texte, allowed_mentions=discord.AllowedMentions.none())
+            await it.followup.send(texte, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 class BoutonLien(discord.ui.Button):
     def __init__(self, emoji=None):
