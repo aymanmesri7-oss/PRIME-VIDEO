@@ -38,5 +38,13 @@ async def test():
     await k["view"].children[0].children[4].children[0].callback(it)
     assert it.followup.send.call_args.args[0] == "# <a:prime_video:1586164159513366538> TA VIDÉO À TESTER" and it.followup.send.call_args.kwargs["file"] == "fichier"
 
-asyncio.run(test())
+async def liens():  # l'ancien panneau des liens gagne le bouton SUPPRIMER, une seule fois
+    vieux = ancien(7, discord.ui.View(timeout=None).add_item(v.liens.BoutonLien())); vieux.edit = AsyncMock()
+    async def history(limit): yield vieux
+    guild = N(channels=[], emojis=[], me=moi); salon = N(name="『🔗』créer-un-lien", guild=guild, mention="", history=history); guild.channels.append(salon)
+    client = N(guilds=[guild], user=moi); await v.tenir_liens(client)
+    vue = vieux.edit.call_args.kwargs["view"]; assert [b["custom_id"] for b in vue.to_components()[0]["components"][-1]["components"]] == ["prime_lien", "prime_lien_supprimer"] and vue.is_persistent()
+    vieux.components = ancien(7, vue).components; vieux.edit.reset_mock(); await v.tenir_liens(client); assert not vieux.edit.called
+
+asyncio.run(liens()); asyncio.run(test())
 print("test ok")

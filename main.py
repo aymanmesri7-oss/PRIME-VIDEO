@@ -86,7 +86,10 @@ def panneau(salon, bouton, emoji, banniere, texte):
     """-> (message, fichiers) : bannière, étapes et bouton dans le même cadre."""
     b = messages.Brouillon(salon, messages.ROUGE, (banniere, (messages.IMAGES / banniere).read_bytes()), texte)
     vue = b.message()
-    vue.children[0].add_item(discord.ui.ActionRow(bouton(messages.emojis(salon.guild, emoji))))
+    rangee = discord.ui.ActionRow(bouton(messages.emojis(salon.guild, emoji)))
+    if bouton is liens.BoutonLien:
+        rangee.add_item(liens.BoutonSupprimer())
+    vue.children[0].add_item(rangee)
     return vue, b.fichiers()
 
 async def poser(it, salon, modele):
@@ -103,6 +106,20 @@ async def poser(it, salon, modele):
         return await it.followup.send("❌ Discord a refusé. Donne-moi « Voir le salon », « Envoyer des messages », « Joindre des fichiers » et « Voir les anciens messages ».", ephemeral=True)
     await it.followup.send(f"✅ Panneau installé : {salon.mention}", ephemeral=True)
 
+async def tenir_liens(client):
+    """Le panneau des liens déjà posté reçoit ses nouveaux boutons, sans changer de place."""
+    for guild in client.guilds:
+        if not (salon := messages.trouver(guild, liens.SALON)):
+            continue
+        try:
+            async for m in salon.history(limit=200):
+                contenu = json.dumps([c.to_dict() for c in m.components])
+                if m.author.id == client.user.id and '"prime_lien"' in contenu and '"prime_lien_supprimer"' not in contenu:
+                    vue, fichiers = panneau(salon, *PANNEAU_LIEN)
+                    await m.edit(view=vue, attachments=fichiers)
+        except discord.HTTPException as ex:
+            print("Panneau des liens:", repr(ex))
+
 class Bot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
@@ -111,13 +128,14 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()).add_item(invitation.Personne()).add_item(invitation.ChoixParrain()))  # les boutons marchent encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(liens.BoutonSupprimer()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()).add_item(invitation.Personne()).add_item(invitation.ChoixParrain()))  # les boutons marchent encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)
         self.vocal.start()
 
     async def on_ready(self):
+        await tenir_liens(self)
         await prime.tenir(self)
 
     async def on_voice_state_update(self, _membre, avant, apres):

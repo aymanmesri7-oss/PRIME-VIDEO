@@ -26,18 +26,22 @@ appels, SUBS = [], {"updated_at": "2026-12-27T13:30:00Z", "error": None, "total"
 async def lire(r):
     appels.append(r.query.get("from")); return web.json_response(SUBS) if r.headers["Authorization"] == "Bearer x" else web.json_response({"error": "non"}, status=401)
 
-RECUS, PANNE = [], {}
+RECUS, PANNE, EFFACES = [], {}, []
 PRIME = [{"alias": "stella1", "name": "arza57", "url": "u", "destination": "https://onlyfans.com/javi/c1"}]
 async def prime_link(r):
     if r.method == "GET": return web.json_response({"links": PRIME})
+    if r.method == "DELETE":
+        assert r.query["tracking"] == "1"; alias = r.match_info["alias"]
+        if PANNE: return web.json_response({"error": "Rien n'est supprimé : plus de crédits"}, status=502)
+        PRIME[:] = [l for l in PRIME if l["alias"] != alias]; EFFACES.append(alias); return web.json_response({"tracking_deleted": 1})
     d = await r.json(); RECUS.append(d); PRIME.append({**d, "url": "u/" + d["alias"], "destination": f"https://onlyfans.com/Javi/c{(502, 510, 77, 78)[len(RECUS) - 1]}", **PANNE}); return web.json_response(PRIME[-1], status=201)
 
 def clic(nom, admin=True):
     g = N(get_role=lambda i: ROLES.get(i) and N(name=ROLES[i]), members=[N(name="koffi229")])
-    return N(user=N(name=nom, display_name=nom, display_avatar=N(replace=lambda **_: N(read=AsyncMock(side_effect=discord.HTTPException(N(status=404, reason=""), "x"))))), guild=g, channel=N(guild=g), permissions=N(administrator=admin), response=AsyncMock(), followup=AsyncMock())
+    return N(user=N(name=nom, display_name=nom, display_avatar=N(replace=lambda **_: N(read=AsyncMock(side_effect=discord.HTTPException(N(status=404, reason=""), "x"))))), guild=g, channel=N(guild=g), permissions=N(administrator=admin), response=AsyncMock(), followup=AsyncMock(), edit_original_response=AsyncMock())
 
 async def test():
-    app = web.Application(); app.router.add_get("/api/v1/subs", lire); app.router.add_route("*", "/api/v1/links", prime_link); run = web.AppRunner(app); await run.setup(); await web.TCPSite(run, "127.0.0.1", 8099).start()
+    app = web.Application(); app.router.add_get("/api/v1/subs", lire); app.router.add_route("*", "/api/v1/links", prime_link); app.router.add_route("DELETE", "/api/v1/links/{alias}", prime_link); run = web.AppRunner(app); await run.setup(); await web.TCPSite(run, "127.0.0.1", 8099).start()
     its = [clic("koffi229") for _ in range(5)]; await asyncio.gather(*(s.montrer(i) for i in its))
     k = its[0].followup.send.call_args.kwargs; assert k["ephemeral"] and k["file"].filename == "mes_subs.webp" and "Du " in its[0].followup.send.call_args.args[0]
     assert len(vus) == 5 and vus[0][2:5] == ("rang_argent_1", 120, 7) and vus[0][0].startswith("Koffi")
@@ -54,6 +58,14 @@ async def test():
     PANNE.clear(); PANNE.update(destination="https://onlyfans.com/javi"); r = await L.reponse("zoe"); assert "sans lien de suivi" in r and "onlyfans.com/javi" in r and len(RECUS) == 4
     PANNE.clear(); assert "Colle le pseudo" in await L.reponse(" @ ") and len(RECUS) == 4
     tirages = [L.random.choice(L.MODELES) for _ in range(5000)]; assert len(L.MODELES) == 5 and all(850 < tirages.count(m) < 1150 for m in L.MODELES)
+    # supprimer-un-lien : on montre la page et ses subs, on confirme, puis PRIME Link efface les deux
+    async def demander(nom):
+        f = L.FormulaireSupprimer(); f.nom._value = nom; i = clic("boss"); await f.on_submit(i); return i.followup.send.call_args
+    k = await demander(" @LUCAS "); assert "Supprimer Lucas ?" in k.args[0] and "u/stella2" in k.args[0] and "**0 subs**" in k.args[0] and k.kwargs["ephemeral"] and not EFFACES
+    v = k.kwargs["view"]; await v.children[1].callback(clic("boss")); assert not EFFACES  # annulé
+    v = (await demander("lucas")).kwargs["view"]; PANNE["x"] = 1; i = clic("boss"); await v.children[0].callback(i); assert "Rien n'est supprimé" in i.edit_original_response.call_args.kwargs["content"] and not EFFACES; PANNE.clear()
+    v = (await demander("lucas")).kwargs["view"]; i = clic("boss"); await v.children[0].callback(i); await v.children[0].callback(clic("boss")); assert EFFACES == ["stella2"] and "lien de suivi OnlyFans aussi" in i.edit_original_response.call_args.kwargs["content"]
+    assert "Aucun lien" in (await demander("lucas")).args[0] and "modèles" in (await demander("arza57")).args[0] and "Écris le nom" in (await demander(" @ ")).args[0] and EFFACES == ["stella2"]
     os.environ["PRIME_LINK_KEY"] = "fausse"; i = clic("boss"); await s.etat(i); assert "refusée" in i.followup.send.call_args.args[0] and "fausse" not in i.followup.send.call_args.args[0]
     i = clic("koffi229"); await s.montrer(i); assert "Petit souci" in i.followup.send.call_args.args[0]
     i = clic("va", admin=False); await s.etat(i); assert not i.followup.send.called
