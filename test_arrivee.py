@@ -57,7 +57,7 @@ async def test():
     g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
     bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
     # qui t'a invité : une seule réponse, PRIME souhaite la bienvenue avec la vidéo, Estelle note le parrainage
-    g = serveur(); g.me = VA(id=50, bot=True); pl = await g.create_text_channel("『👋』bienvenue"); jr = await g.create_text_channel("『』parrainage"); q = await g.create_text_channel("『』qui-t-a-invité"); adm = await g.create_text_channel(liens.SALON)
+    g = serveur(); g.me = VA(id=50, bot=True); pl = await g.create_text_channel("『👋』bienvenue"); par = await g.create_text_channel("『🎁』parrainage"); jr = await g.create_text_channel("『』discussion"); q = await g.create_text_channel("『』qui-t-a-invité"); adm = await g.create_text_channel(liens.SALON)
     bureau.parleur = N(get_guild=lambda i: g); w, ami = va(80, "Max"), va(81, "Koffi"); postes = []
     async def envoi(view, files, allowed_mentions): 
         m = N(author=N(id=50), components=[discord.components._component_factory(c) for c in view.to_components()])
@@ -75,7 +75,7 @@ async def test():
     await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
     appel.delete.assert_awaited_once(); appel.delete.reset_mock()
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
-    assert len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE, a.VIDEO]
+    assert not par.send.called and len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE, a.VIDEO]
     txt = str(postes[0].components[0].to_dict()); assert "BIENVENUE <@80>" in txt and "invité par <@81>" in txt and "<@81>" in str(jr.send.call_args.kwargs["view"].to_components())
     appel.delete.assert_awaited_once(); autre.delete.assert_not_called()
     postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul

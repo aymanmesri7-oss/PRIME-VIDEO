@@ -54,7 +54,7 @@ https://discord.gg/RdkKa3yHB
 :prime_piece: C'est comme ça qu'il reçoit **son argent**.
 :prime_attention: Tu ne peux répondre **qu'une seule fois**."""),
     "Les parrainages": (ROUGE, "parrainage.webp", """## :prime_cadeau: LES PARRAINAGES
-**Chaque ami invité s'affiche ici, avec ce que tu gagnes.**
+**Chaque ami invité est annoncé dans #discussion, avec ce que tu gagnes.**
 ---
 ### :prime_trophee: EXEMPLE
 **Baptiste** a été invité par **Jean**

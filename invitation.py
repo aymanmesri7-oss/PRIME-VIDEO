@@ -5,7 +5,7 @@ import arrivee
 import messages
 
 QUESTION = "qui-t-a-invité"
-JOURNAL = "parrainage"
+JOURNAL = "discussion"
 verrou = asyncio.Lock()  # double clic : une seule réponse compte
 
 async def demander(guild, va):
@@ -43,7 +43,7 @@ async def repondre(it, parrain):
     await it.followup.send("✅ Merci, c'est noté ! Descends tout en bas du serveur : ton bureau t'attend.", ephemeral=True)
 
 async def noter(guild, va, parrain):
-    salon = messages.trouver(guild, JOURNAL)
+    salon = next((s for s in guild.text_channels if JOURNAL in s.name.lower()), None)  # « discussions » marche aussi, jamais un vocal
     if not salon:
         return await arrivee.alerter(guild, f"❌ Salon « {JOURNAL} » introuvable : {parrain.mention} a invité {va.mention}.")
     b = messages.Brouillon(salon, messages.ROUGE, None, f"### :prime_cadeau: {va.mention} a été invité par {parrain.mention}\n:prime_argent: {parrain.mention} gagne **0,10 $** !\nEt si {va.mention} travaille et fait des subs : **1 $** !")
