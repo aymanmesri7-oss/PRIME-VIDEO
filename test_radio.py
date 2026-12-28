@@ -20,7 +20,7 @@ async def test():
         v.is_playing.return_value = True; await r.jouer(); assert len(jouees) == 1  # joue déjà : on ne touche à rien
         v.is_playing.return_value = False; await r.jouer(); assert len(jouees) == 2  # direct coupé : relancé
         v.is_connected.return_value = False; n = len(jouees)  # coupé : on laisse discord.py revenir, sans relancer par-dessus
-        v.disconnect = AsyncMock(); [await r.jouer() for _ in range(5)]; v.disconnect.assert_not_called(); await r.jouer(); v.disconnect.assert_awaited_once(); assert len(jouees) == n and s.connect.await_count == 1
+        v.disconnect = AsyncMock(); [await r.jouer() for _ in range(2)]; v.disconnect.assert_not_called(); await r.jouer(); v.disconnect.assert_awaited_once(); assert len(jouees) == n and s.connect.await_count == 1
         v.is_connected.return_value = True
         adr.side_effect = OSError("annuaire"); await r.essayer(); assert len(jouees) == 2  # annuaire en panne : pas de crash
     await radio.lancer("faux")  # mauvais token : pas de crash

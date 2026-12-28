@@ -25,7 +25,7 @@ async def volume(url):
     p = await asyncio.create_subprocess_exec(imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-t", "8", "-i", url, "-vn", "-af", "volumedetect", "-f", "null", "-",
                                              stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
     texte = (await p.communicate())[1].decode(errors="replace")
-    print("Radio: direct", [l.split("] ")[-1] for l in texte.splitlines() if "_volume" in l or "Audio:" in l or "rror" in l][:5])
+    print("Radio: direct", [l.split("] ")[-1] for l in texte.splitlines() if "mean_volume" in l or "max_volume" in l])
 
 def vocal(guild):
     return next((s for s in guild.voice_channels if VOCAL in s.name.lower()), None)
@@ -56,9 +56,9 @@ class Radio(discord.Client):
             v = guild.voice_client
             if v and not v.is_connected():  # discord.py est en train de revenir ; s'en mêler ici le coupait en boucle
                 self.attente += 1
-                if self.attente < 6:
+                if self.attente < 3:
                     return
-                await v.disconnect(force=True)  # 2 minutes sans succès : on repart de zéro au prochain tour
+                await v.disconnect(force=True)  # 1 minute sans succès : on repart de zéro au prochain tour
                 self.attente = 0
                 return
             self.attente = 0
@@ -70,7 +70,7 @@ class Radio(discord.Client):
             if v.is_playing():
                 if self.nouveau:  # preuve dans les logs que le son part vraiment : 50 paquets par seconde
                     self.nouveau = False
-                    print("Radio: ça joue,", v._player.loops, "paquets envoyés")
+                    print("Radio: ça joue,", v._player.loops, "paquets envoyés, son lisible par tous :", v._connection.can_encrypt)
             else:
                 self.nouveau = True
                 v.play(discord.FFmpegOpusAudio(await adresse(), executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=96, before_options=RECONNEXION, options="-vn"),

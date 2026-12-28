@@ -1,4 +1,5 @@
-discord.py[voice]>=2.6
+discord.py[voice]>=2.7.1
+davey>=0.1.7,<0.2  # la 0.2 rend le vocal muet avec discord.py 2.7.1 (Rapptz/discord.py#10548)
 Pillow>=10
 tzdata
 imageio-ffmpeg
