@@ -120,21 +120,6 @@ async def tenir_liens(client):
         except discord.HTTPException as ex:
             print("Panneau des liens:", repr(ex))
 
-async def lire_salons(client):
-    """Temporaire, lecture seule : écrit dans les journaux ce que contiennent ces 4 salons."""
-    if not (guild := client.get_guild(rangs.SERVEUR_ID)):
-        return
-    for nom in ("nom", "bio", "photo-de-profil", "compte-à-suivre"):
-        salon = next((s for s in guild.text_channels if s.name.split("』")[-1].strip("-・ ") == nom), None)
-        if not salon:
-            print("LECTURE salon introuvable", nom)
-            continue
-        try:
-            async for m in salon.history(limit=200, oldest_first=True):
-                print("LECTURE", json.dumps({"salon": nom, "id": salon.id, "msg": m.id, "bot": m.author.bot, "texte": m.content, "embeds": [x.to_dict() for x in m.embeds], "blocs": prime.contenu([c.to_dict() for c in m.components]), "fichiers": [[x.filename, x.content_type, x.width, x.height, x.size] for x in m.attachments]}, ensure_ascii=False), flush=True)
-        except discord.HTTPException as ex:
-            print("LECTURE", nom, repr(ex))
-
 class Bot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
@@ -152,7 +137,6 @@ class Bot(discord.Client):
     async def on_ready(self):
         await tenir_liens(self)
         await prime.tenir(self)
-        await lire_salons(self)
 
     async def on_voice_state_update(self, _membre, avant, apres):
         await vocal.mouvement(self, avant, apres)
