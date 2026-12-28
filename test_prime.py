@@ -67,7 +67,7 @@ async def test():
     recu = p.contenu([n.components[0].to_dict()]); assert recu == [x.replace(":111>", ":222>") for x in p.contenu([cad])] and "modifié" in str(recu) and ":222>" in str(recu)
     assert "rien" in await p.reprendre(bots, *p.PRESENTATION) and s.msgs == [n]  # rejoué : rien ne bouge
     # Estelle tient ses salons sur les deux serveurs
-    g, vieux, bots = monde(); ids = list(p.ESTELLE); g.channels = [Salon(id=i, name=n, mention=f"<#{i}>", guild=g, msgs=[], textes=[]) for i, n in zip(ids, ("ami", "『』qui-t-a-invité", "『』parrainage", "flex", "gagnantes", "story", "suggestions"))]
+    g, vieux, bots = monde(); ids = list(p.ESTELLE); g.channels = [Salon(id=i, name=n, mention=f"<#{i}>", guild=g, msgs=[], textes=[]) for i, n in zip(ids, ("ami", "『』qui-t-a-invité", "flex", "gagnantes", "story", "suggestions"))]
     fich = lambda n, w=900, t="image/png", z=9: N(filename=n, width=w, height=1600, content_type=t, size=z, to_file=AsyncMock(return_value=n))
     story = g.channels[-2]; g.filesize_limit = 100; story.msgs = [N(author=N(id=99, bot=False), components=[], attachments=[fich(f"{i}.png") for i in range(8)] + [fich("banniere.png", 9000), fich("v.mp4", t="video/mp4"), fich("lourd.png", z=500)])]
     envoyer, recus = story.send, []
@@ -77,7 +77,7 @@ async def test():
     story.send = send
     e = N(user=N(id=MOI), get_channel=lambda i: next(s for s in g.channels if s.id == i))
     await p.tenir(e); await p.tenir(e)  # rejoué : pas de doublon
-    assert [len(s.msgs) for s in g.channels] == [1, 1, 1, 1, 1, 4, 1] and not any(s.msgs[0].edit.called for s in g.channels if s is not story)
+    assert [len(s.msgs) for s in g.channels] == [1, 1, 1, 1, 4, 1] and not any(s.msgs[0].edit.called for s in g.channels if s is not story)
     assert recus == [[f"{i}.png" for i in range(6)], ["6.png", "7.png"]] and "TA STORY" in str(story.msgs[1].components[0].to_dict())  # chaque image une fois, sous la bannière
     par, qui, *_ = [str(s.msgs[0].components[0].to_dict()) for s in g.channels[:2]]
     assert "prime_inviter" in par and "0,10 $" in par and "avoir passé ton entretien" in par and "prime_parrain'" in qui and "prime_parrain_personne" in qui

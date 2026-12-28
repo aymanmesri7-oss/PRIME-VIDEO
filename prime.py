@@ -17,7 +17,7 @@ SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Déc
 
 PRESENTATION = (1579234985074757772, "meilleures agences OFM de France")  # salon 💎・PRIME de PRIME | RECRUTEMENT, message que PRIME reprend à Estelle
 
-ESTELLE = {1586374815999070208: "Parrainage (dorée)", 1586378355492786328: "Qui t'a invité", 1586378099145187471: "Les parrainages",
+ESTELLE = {1586374815999070208: "Parrainage (dorée)", 1586378355492786328: "Qui t'a invité",
            1579223206781386832: "Flex", 1578497022544191629: "Vidéos gagnantes", 1573994663399137330: "Story", 1579234484618797108: "Suggestions"}  # salons tenus par Estelle, par numéro : Ayman peut les renommer
 STORY = 1573994663399137330
 INVITATION = "https://discord.gg/RdkKa3yHB"

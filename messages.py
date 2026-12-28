@@ -53,15 +53,6 @@ https://discord.gg/RdkKa3yHB
 ---
 :prime_piece: C'est comme ça qu'il reçoit **son argent**.
 :prime_attention: Tu ne peux répondre **qu'une seule fois**."""),
-    "Les parrainages": (ROUGE, "parrainage.webp", """## :prime_cadeau: LES PARRAINAGES
-**Chaque ami invité est annoncé dans #discussion, avec ce que tu gagnes.**
----
-### :prime_trophee: EXEMPLE
-**Baptiste** a été invité par **Jean**
-:prime_argent: Jean gagne **0,10 $** !
-Et si Baptiste travaille et fait des subs : **1 $** !
----
-:prime_fleche: Pour inviter quelqu'un : #inviter-un-ami"""),
     "Parrainage (dorée)": (OR, "parrainage_or.webp", """## :or_diamant: INVITE UN AMI, GAGNE DE L'ARGENT
 **1.** Envoie-lui **ce lien** :
 https://discord.gg/RdkKa3yHB
