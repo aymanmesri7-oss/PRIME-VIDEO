@@ -142,7 +142,7 @@ async def sa_bienvenue(va):
             return m
 
 async def en_prive(va, b):
-    """La même bienvenue en message privé. Beaucoup ferment leurs MP : celle du salon reste, donc rien n'est perdu."""
+    """PRIME | RECRUTEMENT seulement : la même bienvenue en message privé. Beaucoup ferment leurs MP : celle du salon reste, donc rien n'est perdu."""
     try:
         await va.send(view=b.message(), files=b.fichiers())
     except discord.HTTPException as ex:
@@ -157,7 +157,6 @@ async def souhaiter(va, parrain, ancien=None):
         await ancien.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
     else:
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
-        await en_prive(va, b)
     return place
 
 async def commande(it, membre):

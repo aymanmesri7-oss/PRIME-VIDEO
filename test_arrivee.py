@@ -71,7 +71,7 @@ async def test():
         for m in (appel, autre): yield m
     q.history = appels; clic = lambda: N(user=w, channel=q, guild=g, response=AsyncMock(), followup=AsyncMock())
     for faux in (w, va(82, "bot", True)): i = clic(); await invitation.repondre(i, faux); i.response.send_message.assert_awaited_once()
-    assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict()); w.send.assert_awaited_once()
+    assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict()); w.send.assert_not_called()  # rien en privé sur INSTAGRAM
     await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
     appel.delete.assert_awaited_once(); appel.delete.reset_mock()
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
