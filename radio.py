@@ -20,6 +20,13 @@ async def adresse():
             trouvees = await r.json(content_type=None)
     return trouvees[0]["url_resolved"] or trouvees[0]["url"]
 
+async def volume(url):
+    """Écoute 8 secondes du direct et note son volume dans les logs : -91 dB = silence, vers -15 dB = musique."""
+    p = await asyncio.create_subprocess_exec(imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-t", "8", "-i", url, "-vn", "-af", "volumedetect", "-f", "null", "-",
+                                             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+    texte = (await p.communicate())[1].decode(errors="replace")
+    print("Radio: direct", [l.split("] ")[-1] for l in texte.splitlines() if "_volume" in l or "Audio:" in l or "rror" in l][:5])
+
 def vocal(guild):
     return next((s for s in guild.voice_channels if VOCAL in s.name.lower()), None)
 
@@ -28,9 +35,17 @@ class Radio(discord.Client):
         super().__init__(intents=discord.Intents.default(), activity=discord.Activity(type=discord.ActivityType.listening, name=RADIO))
         self.verrou = asyncio.Lock()
         self.nouveau = False
+        self.attente = 0
 
     async def setup_hook(self):
         self.tour.start()
+        asyncio.create_task(self.verifier())
+
+    async def verifier(self):
+        try:
+            await volume(await adresse())
+        except Exception as ex:
+            print("Radio: direct pas vérifié", repr(ex))
 
     async def jouer(self):
         """Présent dans le vocal, avec le son. Direct coupé : le prochain tour le relance."""
@@ -39,9 +54,14 @@ class Radio(discord.Client):
             if not guild or not (salon := vocal(guild)):
                 return print("Radio: vocal SKYROCK introuvable")
             v = guild.voice_client
-            if v and not v.is_connected():
-                await v.disconnect(force=True)
-                v = None
+            if v and not v.is_connected():  # discord.py est en train de revenir ; s'en mêler ici le coupait en boucle
+                self.attente += 1
+                if self.attente < 6:
+                    return
+                await v.disconnect(force=True)  # 2 minutes sans succès : on repart de zéro au prochain tour
+                self.attente = 0
+                return
+            self.attente = 0
             v = v or await salon.connect(timeout=20)
             if v.channel.id != salon.id:
                 await v.move_to(salon)
