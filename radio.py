@@ -1,5 +1,5 @@
 """Le bot radio : Trace FM Côte d'Ivoire dans le vocal SKYROCK de PRIME | INSTAGRAM.
-Il s'allume seulement si RADIO_TOKEN est sur Railway. Vocal vide : pas de son, pour ne pas payer d'internet pour rien."""
+Il s'allume seulement si RADIO_TOKEN est sur Railway. Elle joue tout le temps : le son est là dès qu'on entre."""
 import asyncio
 import aiohttp
 import discord
@@ -23,19 +23,17 @@ async def adresse():
 def vocal(guild):
     return next((s for s in guild.voice_channels if VOCAL in s.name.lower()), None)
 
-def ecoutee(salon):
-    return any(not ((m := salon.guild.get_member(i)) and m.bot) for i in salon.voice_states)
-
 class Radio(discord.Client):
     def __init__(self):
         super().__init__(intents=discord.Intents.default(), activity=discord.Activity(type=discord.ActivityType.listening, name=RADIO))
         self.verrou = asyncio.Lock()
+        self.nouveau = False
 
     async def setup_hook(self):
         self.tour.start()
 
     async def jouer(self):
-        """Présent dans le vocal, et du son dès que quelqu'un écoute. Direct coupé : le prochain tour le relance."""
+        """Présent dans le vocal, avec le son. Direct coupé : le prochain tour le relance."""
         async with self.verrou:
             guild = self.get_guild(rangs.SERVEUR_ID)
             if not guild or not (salon := vocal(guild)):
@@ -44,12 +42,17 @@ class Radio(discord.Client):
             if v and not v.is_connected():
                 await v.disconnect(force=True)
                 v = None
-            v = v or await salon.connect(self_deaf=True, timeout=20)
+            v = v or await salon.connect(timeout=20)
             if v.channel.id != salon.id:
                 await v.move_to(salon)
-            if not ecoutee(salon):
-                return v.stop()
-            if not v.is_playing():
+            if not salon.permissions_for(guild.me).speak:
+                print("Radio: il manque la permission « Parler »")
+            if v.is_playing():
+                if self.nouveau:  # preuve dans les logs que le son part vraiment : 50 paquets par seconde
+                    self.nouveau = False
+                    print("Radio: ça joue,", v._player.loops, "paquets envoyés")
+            else:
+                self.nouveau = True
                 v.play(discord.FFmpegOpusAudio(await adresse(), executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=96, before_options=RECONNEXION, options="-vn"),
                        after=lambda ex: ex and print("Radio:", repr(ex)))
                 print("Radio: lecture lancée")
@@ -67,10 +70,6 @@ class Radio(discord.Client):
     @tour.before_loop
     async def attendre(self):
         await self.wait_until_ready()
-
-    async def on_voice_state_update(self, membre, avant, apres):
-        if membre.id != self.user.id and avant.channel != apres.channel and any(s and VOCAL in s.name.lower() for s in (avant.channel, apres.channel)):
-            await self.essayer()
 
 async def lancer(token):
     try:
