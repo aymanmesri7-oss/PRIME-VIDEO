@@ -32,7 +32,7 @@ def serveur():
     g.create_text_channel = AsyncMock(side_effect=salon); return g
 
 def va(i, nom, bot=False):
-    v = VA(id=i, name=nom, display_name=nom, bot=bot, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
+    v = VA(id=i, name=nom, display_name=nom, bot=bot, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), send=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
 
 async def test():
     g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON); quest = await g.create_text_channel("『』qui-t-a-invité")
@@ -71,7 +71,7 @@ async def test():
         for m in (appel, autre): yield m
     q.history = appels; clic = lambda: N(user=w, channel=q, guild=g, response=AsyncMock(), followup=AsyncMock())
     for faux in (w, va(82, "bot", True)): i = clic(); await invitation.repondre(i, faux); i.response.send_message.assert_awaited_once()
-    assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict())
+    assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict()); w.send.assert_awaited_once()
     await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
     appel.delete.assert_awaited_once(); appel.delete.reset_mock()
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
@@ -87,6 +87,9 @@ async def test():
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
     assert len(rec.text_channels) == 2 and not w.add_roles.called
     assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
+    # la même bienvenue part aussi en privé ; MP fermés : celle du salon part quand même
+    w.send.assert_awaited_once(); prive = w.send.call_args.kwargs; assert str(prive["view"].to_components()) == txt and [f.filename for f in prive["files"]] == ["bienvenue.webp", "bienvenue.mp4"] and all(f.fp.read(1) for f in prive["files"])
+    ferme = va(83, "Zoe"); ferme.send.side_effect = refus; pl.send.reset_mock(); assert await a.bienvenue(ferme) is pl; pl.send.assert_awaited_once()
     for srv in (a.RECRUTEMENT_ID, rangs.SERVEUR_ID):  # /bienvenue : un vrai message dans le salon
         rec.id = srv; bureau.parleur = N(get_guild=lambda i: rec); pl.send.reset_mock(); it = N(user=w, guild=rec, guild_id=srv, permissions=perms(True), response=AsyncMock(), followup=AsyncMock())
         await a.commande(it, w); pl.send.assert_awaited_once(); assert "BIENVENUE <@80>" in str(pl.send.call_args.kwargs["view"].to_components()) and "✅" in it.followup.send.call_args.args[0]

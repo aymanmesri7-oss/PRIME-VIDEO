@@ -141,6 +141,13 @@ async def sa_bienvenue(va):
         if m.author.id == guild.me.id and f"BIENVENUE <@{va.id}>" in bureau.resume(m):
             return m
 
+async def en_prive(va, b):
+    """La même bienvenue en message privé. Beaucoup ferment leurs MP : celle du salon reste, donc rien n'est perdu."""
+    try:
+        await va.send(view=b.message(), files=b.fichiers())
+    except discord.HTTPException as ex:
+        print("Bienvenue en privé:", va.id, repr(ex))
+
 async def souhaiter(va, parrain, ancien=None):
     """PRIME poste la bienvenue sur PRIME | INSTAGRAM, ou ajoute le parrain sur l'ancienne. -> salon"""
     guild = chez_prime(va.guild)
@@ -150,6 +157,7 @@ async def souhaiter(va, parrain, ancien=None):
         await ancien.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
     else:
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+        await en_prive(va, b)
     return place
 
 async def commande(it, membre):
@@ -178,6 +186,7 @@ async def bienvenue(va):
     try:
         b = await message_recrue(va, place)
         await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+        await en_prive(va, b)
         return place
     except discord.HTTPException as ex:
         print("Bienvenue:", repr(ex))
