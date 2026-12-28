@@ -142,11 +142,18 @@ async def sa_bienvenue(va):
             return m
 
 async def en_prive(va, b):
-    """PRIME | RECRUTEMENT seulement : la même bienvenue en message privé. Beaucoup ferment leurs MP : celle du salon reste, donc rien n'est perdu."""
+    """PRIME | RECRUTEMENT seulement : la même bienvenue en message privé. -> False si ses MP sont fermés"""
     try:
         await va.send(view=b.message(), files=b.fichiers())
+        return True
     except discord.HTTPException as ex:
         print("Bienvenue en privé:", va.id, repr(ex))
+        return False
+
+def general(guild):
+    """Le salon « général », quels que soient les accents et les emojis autour."""
+    nu = lambda nom: unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
+    return next((s for s in guild.text_channels if "general" in nu(s.name)), None)
 
 async def souhaiter(va, parrain, ancien=None):
     """PRIME poste la bienvenue sur PRIME | INSTAGRAM, ou ajoute le parrain sur l'ancienne. -> salon"""
@@ -164,31 +171,34 @@ async def commande(it, membre):
     if not await liens.admin(it):
         return
     await it.response.defer(ephemeral=True, thinking=True)
-    try:
-        if it.guild_id == RECRUTEMENT_ID:
-            place = await bienvenue(membre)
-        elif it.guild_id == rangs.SERVEUR_ID:
-            place = await souhaiter(membre, None)
-        else:
-            place = None
-    except discord.HTTPException as ex:
-        print("Bienvenue:", repr(ex))
-        place = None
-    await it.followup.send(f"✅ Envoyé : {place.mention}" if place else "❌ Pas envoyé. PRIME doit pouvoir écrire dans « bienvenue ».", ephemeral=True)
+    if it.guild_id == RECRUTEMENT_ID:
+        place, prive = await bienvenue(membre)
+        suite = "\n" + ("✅ Envoyé en privé." if prive else f"❌ Pas envoyé en privé : {membre.mention} n'accepte pas les messages privés de ce serveur.")
+        ou = "général"
+    else:
+        suite, ou, place = "", "bienvenue", None
+        if it.guild_id == rangs.SERVEUR_ID:
+            try:
+                place = await souhaiter(membre, None)
+            except discord.HTTPException as ex:
+                print("Bienvenue:", repr(ex))
+    await it.followup.send((f"✅ Envoyé : {place.mention}" if place else f"❌ Pas envoyé dans le salon. PRIME doit pouvoir écrire dans « {ou} ».") + suite, ephemeral=True)
 
 async def bienvenue(va):
-    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée et la vidéo dans « bienvenue ». -> salon, ou None"""
+    """Un nouveau sur PRIME | RECRUTEMENT : sa bannière dorée et la vidéo, dans « général » et en privé. L'un part même si l'autre échoue. -> (salon ou None, privé reçu)"""
     if va.bot:
-        return
-    if not (place := messages.trouver(va.guild, "bienvenue")):
-        return print("Bienvenue: salon introuvable")
-    try:
-        b = await message_recrue(va, place)
-        await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
-        await en_prive(va, b)
-        return place
-    except discord.HTTPException as ex:
-        print("Bienvenue:", repr(ex))
+        return None, False
+    place = general(va.guild)
+    b = await message_recrue(va, place or va)  # le salon ne sert qu'à retrouver les emojis et les liens du serveur
+    if place:
+        try:
+            await place.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+        except discord.HTTPException as ex:
+            print("Bienvenue:", repr(ex))
+            place = None
+    else:
+        print("Bienvenue: salon « général » introuvable")
+    return place, await en_prive(va, b)
 
 async def rattraper(guild):
     """/bureaux : crée le bureau des VA qui n'en ont pas. -> nombre créé"""

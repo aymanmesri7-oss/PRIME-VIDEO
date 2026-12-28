@@ -81,7 +81,7 @@ async def test():
     postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul
     pl.send.side_effect = refus; postes.clear(); i = clic(); await invitation.repondre(i, ami); assert jr.send.await_count == 1 and adm.send.called and "réessaie" in i.followup.send.call_args.args[0]
     # PRIME | RECRUTEMENT : PRIME souhaite la bienvenue (il y a une vidéo), sans créer de bureau
-    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『👋』bienvenue"); qui = await rec.create_text_channel("╰-➤{ 🔊 ENTRETIEN }")
+    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『💭』général"); qui = await rec.create_text_channel("╰-➤{ 🔊 ENTRETIEN }")
     w = va(80, "Max")
     p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
@@ -89,11 +89,15 @@ async def test():
     assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue.mp4"]
     # la même bienvenue part aussi en privé ; MP fermés : celle du salon part quand même
     w.send.assert_awaited_once(); prive = w.send.call_args.kwargs; assert str(prive["view"].to_components()) == txt and [f.filename for f in prive["files"]] == ["bienvenue.webp", "bienvenue.mp4"] and all(f.fp.read(1) for f in prive["files"])
-    ferme = va(83, "Zoe"); ferme.send.side_effect = refus; pl.send.reset_mock(); assert await a.bienvenue(ferme) is pl; pl.send.assert_awaited_once()
-    for srv in (a.RECRUTEMENT_ID, rangs.SERVEUR_ID):  # /bienvenue : un vrai message dans le salon
+    ferme = va(83, "Zoe"); ferme.send.side_effect = refus; pl.send.reset_mock(); assert await a.bienvenue(ferme) == (pl, False); pl.send.assert_awaited_once()
+    w.send.reset_mock(); pl.send.side_effect = refus; assert await a.bienvenue(w) == (None, True); pl.send.side_effect = None  # salon bloqué : le privé part
+    pl.name = "autre"; assert await a.bienvenue(w) == (None, True); pl.name = "『💭』général"
+    rouge = await rec.create_text_channel("『👋』bienvenue"); doree = pl
+    for srv, pl in ((a.RECRUTEMENT_ID, doree), (rangs.SERVEUR_ID, rouge)):  # /bienvenue : un vrai message dans le salon
         rec.id = srv; bureau.parleur = N(get_guild=lambda i: rec); pl.send.reset_mock(); it = N(user=w, guild=rec, guild_id=srv, permissions=perms(True), response=AsyncMock(), followup=AsyncMock())
         await a.commande(it, w); pl.send.assert_awaited_once(); assert "BIENVENUE <@80>" in str(pl.send.call_args.kwargs["view"].to_components()) and "✅" in it.followup.send.call_args.args[0]
     pl.send.side_effect = refus; await a.commande(it, w); assert "❌" in it.followup.send.call_args.args[0]
+    it.guild_id = a.RECRUTEMENT_ID; await a.commande(it, ferme); dit = it.followup.send.call_args.args[0]; assert "✅ Envoyé : " in dit and "❌ Pas envoyé en privé" in dit
 asyncio.run(test()); print("test ok")
 
 # Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint
