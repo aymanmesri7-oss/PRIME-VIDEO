@@ -12,6 +12,8 @@ RADIO = "Trace FM"
 ANNUAIRE = "https://all.api.radio-browser.info/json/stations/search"
 RECONNEXION = "-nostdin -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000"
 
+QUALITE = "-vn -af volume=0.8 -compression_level 10 -packet_loss 1"  # le direct touche déjà le maximum : un peu moins fort, donc sans saturation
+
 async def adresse():
     """Trace FM ne publie pas l'adresse de son direct : l'annuaire donne celle qui marche en ce moment."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15), headers={"User-Agent": "PRIME-radio/1.0"}) as s:
@@ -73,7 +75,7 @@ class Radio(discord.Client):
                     print("Radio: ça joue,", v._player.loops, "paquets envoyés, son lisible par tous :", v._connection.can_encrypt)
             else:
                 self.nouveau = True
-                v.play(discord.FFmpegOpusAudio(await adresse(), executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=96, before_options=RECONNEXION, options="-vn"),
+                v.play(discord.FFmpegOpusAudio(await adresse(), executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=128, before_options=RECONNEXION, options=QUALITE),
                        after=lambda ex: ex and print("Radio:", repr(ex)))
                 print("Radio: lecture lancée")
 

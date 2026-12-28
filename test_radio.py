@@ -8,7 +8,7 @@ async def test():
     # un vrai direct en http devient de l'opus pour Discord
     d = tempfile.mkdtemp(); subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi", "-i", "sine=440:d=2", f"{d}/a.mp3"], check=True)
     h = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(type("H", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=d)); threading.Thread(target=h.serve_forever, daemon=True).start()
-    a = discord.FFmpegOpusAudio(f"http://127.0.0.1:{h.server_port}/a.mp3", executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=96, before_options=radio.RECONNEXION, options="-vn")
+    a = discord.FFmpegOpusAudio(f"http://127.0.0.1:{h.server_port}/a.mp3", executable=imageio_ffmpeg.get_ffmpeg_exe(), bitrate=128, before_options=radio.RECONNEXION, options=radio.QUALITE)
     assert sum(1 for _ in range(50) if len(a.read()) > 10) == 50; a.cleanup(); h.shutdown()
 
     v = MagicMock(); v.is_connected.return_value = True; v.is_playing.return_value = False
