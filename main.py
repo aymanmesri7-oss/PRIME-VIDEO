@@ -7,6 +7,7 @@ import invitation
 import liens
 import messages
 import prime
+import radio
 import subs
 import rangs
 import vocal
@@ -240,6 +241,8 @@ async def lancer():
             g.create_task(allumer_prime())
         else:
             g.create_task(prime.secours(bot))
+        if jeton := os.environ.get("RADIO_TOKEN", "").strip():
+            g.create_task(radio.lancer(jeton))
         await bot.start(os.environ["DISCORD_TOKEN"])
 
 if __name__ == "__main__":
