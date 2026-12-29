@@ -52,6 +52,8 @@ async def categorie(guild):
     for s in sorted(guild.text_channels, key=lambda s: s.position):
         if s.name.startswith(("🏠", "📸")) and s.category and s.category not in deja:
             deja.append(s.category)
+    if not deja:  # plus aucun bureau : la catégorie vide ressert
+        deja = [c for c in guild.categories if "BUREAU" in unicodedata.normalize("NFKC", c.name).upper()]
     for c in deja:
         if len(c.channels) < PAR_CATEGORIE:
             return c

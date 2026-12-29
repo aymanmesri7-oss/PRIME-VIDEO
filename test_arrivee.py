@@ -46,6 +46,8 @@ async def test():
     for i in range(10, 29): await a.accueillir(va(i, f"v{i}"))
     assert [len(c.channels) for c in g.categories] == [20, 1] and g.categories[1].name.endswith(" 2")
     n = len(g.text_channels); await a.accueillir(va(60, "bot", True)); autre = va(61, "x"); autre.guild = N(id=9); await a.accueillir(autre); assert len(g.text_channels) == n
+    tous = g.text_channels[:]; g.text_channels[:] = [s for s in tous if not s.name.startswith("🏠")]; sauve = g.categories[:]; g.categories[:] = [N(name="◆━━ 📁 TON BUREAU ━━◆", channels=[])]
+    assert await a.categorie(g) is g.categories[0]; g.text_channels[:] = tous; g.categories[:] = sauve  # tous les bureaux supprimés : on garde la même catégorie
     # départs
     await a.depart(g, 3); s.delete.assert_awaited_once(); a.bureau_de(g, 4).delete.assert_not_called()
     a.bureau_de(g, 4).overwrites[k] = 0; await a.depart(g, 4); a.bureau_de(g, 4).delete.assert_not_called()  # un autre humain est dedans
