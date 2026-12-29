@@ -187,7 +187,7 @@ async def installer_liens(it: discord.Interaction):
     await poser(it, salon, PANNEAU_LIEN)
 
 @app_commands.command(name="envoyer", description="Le bot envoie un message au style PRIME (tu vois l'aperçu avant)")
-@app_commands.describe(modele="Un message déjà prêt, ou libre", image="Ta bannière (remplace celle du modèle)", salon="Où l'envoyer (sinon : ici)", couleur="La bande sur le côté")
+@app_commands.describe(modele="Un message déjà prêt, ou libre", image="La grande bannière en haut. Pour plusieurs images : dans le formulaire qui s'ouvre après", salon="Où l'envoyer (sinon : ici)", couleur="La bande sur le côté")
 @app_commands.choices(modele=[app_commands.Choice(name=n, value=n) for n in messages.MODELES if n not in {*prime.SALONS.values(), *prime.ESTELLE.values()}], couleur=[app_commands.Choice(name=n, value=n) for n in messages.COULEURS])
 @app_commands.default_permissions(administrator=True)
 @app_commands.guild_only()

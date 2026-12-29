@@ -2,6 +2,7 @@
 import asyncio, collections, io, pathlib, re
 import discord
 from discord import ui
+from PIL import Image, ImageOps
 import liens
 
 ROUGE, OR = 0xE11D2E, 0xD4A843
@@ -208,9 +209,10 @@ class Brouillon:
         self.salon, self.couleur, self.image, self.texte = salon, couleur, image, texte
         self.bouton = self.lien = ""
         self.video = None  # (nom, contenu)
+        self.photos = []  # [(nom, contenu)] : en galerie sous le texte
 
     def fichiers(self):
-        return [discord.File(io.BytesIO(contenu), nom) for nom, contenu in filter(None, (self.image, self.video))]
+        return [discord.File(io.BytesIO(contenu), nom) for nom, contenu in filter(None, (self.image, *self.photos, self.video))]
 
     def cadre(self):
         c = ui.Container(accent_colour=self.couleur)
@@ -221,6 +223,8 @@ class Brouillon:
             if i:
                 c.add_item(ui.Separator())
             c.add_item(ui.TextDisplay(bloc))
+        if self.photos:
+            c.add_item(ui.MediaGallery(*(discord.MediaGalleryItem(f"attachment://{nom}") for nom, _ in self.photos)))
         if self.bouton:
             c.add_item(ui.ActionRow(ui.Button(label=self.bouton, url=adresse(self.salon.guild, self.lien))))
         if self.video:
@@ -268,28 +272,71 @@ class Formulaire(ui.Modal, title="Ton message"):
     def __init__(self, b):
         super().__init__()
         self.b = b
-        self.texte = ui.TextInput(label="Texte (--- fait un trait)", style=discord.TextStyle.paragraph, default=b.texte, max_length=3000)
-        self.bouton = ui.TextInput(label="Bouton (facultatif)", placeholder="Aller à l'entretien", default=b.bouton, required=False, max_length=80)
-        self.lien = ui.TextInput(label="Le bouton mène où ?", placeholder="#nom-du-salon ou https://...", default=b.lien, required=False, max_length=400)
-        for champ in (self.texte, self.bouton, self.lien):
-            self.add_item(champ)
+        self.place = 10 - bool(b.image) - bool(b.video)  # Discord accepte 10 fichiers par message
+        self.texte = ui.TextInput(style=discord.TextStyle.paragraph, default=b.texte, max_length=3000)
+        self.images = ui.FileUpload(required=False, min_values=0, max_values=self.place)
+        self.bouton = ui.TextInput(placeholder="Aller à l'entretien", default=b.bouton, required=False, max_length=80)
+        self.lien = ui.TextInput(placeholder="#nom-du-salon ou https://...", default=b.lien, required=False, max_length=400)
+        aide = f"Tu as déjà {len(b.photos)} image(s). En remettre les remplace, vide les garde." if b.photos else "Elles s'affichent sous le texte."
+        for nom, champ, detail in (("Texte (--- fait un trait)", self.texte, None), (f"Tes images (jusqu'à {self.place})", self.images, aide), ("Bouton (facultatif)", self.bouton, None), ("Le bouton mène où ?", self.lien, None)):
+            self.add_item(ui.Label(text=nom, component=champ, description=detail))
 
     async def on_submit(self, it):
         b = self.b
         b.texte, b.bouton, b.lien = self.texte.value, self.bouton.value.strip(), self.lien.value.strip()
-        alerte = None
+        alertes = []
         if bool(b.bouton) != bool(b.lien) or (b.lien and not adresse(it.guild, b.lien)):
-            alerte = "⚠️ J'ai enlevé le bouton : il faut son texte **et** un salon qui existe (#nom) ou un lien https://"
+            alertes.append("⚠️ J'ai enlevé le bouton : il faut son texte **et** un salon qui existe (#nom) ou un lien https://")
             b.bouton = b.lien = ""
         if not b.texte.strip(" \n-"):
             return await it.response.send_message("❌ Écris un texte.", ephemeral=True)
+        # on répond d'abord à Discord : télécharger plusieurs images peut prendre plus de 3 secondes
+        await (it.response.defer() if it.message else it.response.defer(ephemeral=True, thinking=True))
+        if self.images.values:
+            photos, rates = await telecharger(self.images.values, it.guild.filesize_limit)
+            b.photos = photos or b.photos
+            if rates:
+                alertes.append(f"⚠️ Pas ajouté : {', '.join(rates)}. Il faut des images png, jpg, gif ou webp, pas trop lourdes.")
         if it.message:  # ouvert depuis « Modifier » : on remplace l'aperçu
-            await it.response.edit_message(view=Apercu(b), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
+            await it.edit_original_response(view=Apercu(b), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
         else:
-            await it.response.defer(ephemeral=True, thinking=True)
             await it.followup.send(view=Apercu(b), files=b.fichiers(), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-        if alerte:
-            await it.followup.send(alerte, ephemeral=True)
+        if alertes:
+            await it.followup.send("\n".join(alertes), ephemeral=True)
+
+TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}
+
+def extension(piece):
+    return TYPES.get((piece.content_type or "").split(";")[0])
+
+def alleger(contenu):
+    im = ImageOps.exif_transpose(Image.open(io.BytesIO(contenu)))
+    im.thumbnail((2000, 2600))
+    f = io.BytesIO()
+    im.convert("RGBA" if im.has_transparency_data else "RGB").save(f, "WEBP", quality=88)
+    return f.getvalue()
+
+async def telecharger(pieces, limite):
+    """-> ([(nom, contenu)], [noms refusés]). Plusieurs grosses photos ensemble dépasseraient la limite de Discord : on les allège."""
+    async def une(i, p):
+        if not (ext := extension(p)):
+            return None
+        try:
+            contenu = await p.read()
+            if ext != "gif" and len(contenu) > limite // 20:
+                contenu, ext = await asyncio.to_thread(alleger, contenu), "webp"
+        except (discord.HTTPException, OSError) as ex:
+            print("Image:", p.filename, repr(ex))
+            return None
+        return (f"photo_{i}.{ext}", contenu)
+    photos, rates, total = [], [], 0
+    for p, lue in zip(pieces, await asyncio.gather(*(une(i, p) for i, p in enumerate(pieces, 1)))):
+        if lue and total + len(lue[1]) <= limite * .8:  # le reste est pour la bannière
+            photos.append(lue)
+            total += len(lue[1])
+        else:
+            rates.append(p.filename)
+    return photos, rates
 
 async def ouvrir(it, modele, image, salon, couleur_choisie=None):
     if not await liens.admin(it):
@@ -297,7 +344,7 @@ async def ouvrir(it, modele, image, salon, couleur_choisie=None):
     couleur, banniere, texte = MODELES[modele]
     img = (banniere, (IMAGES / banniere).read_bytes()) if banniere else None
     if image:
-        ext = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}.get((image.content_type or "").split(";")[0])
+        ext = extension(image)
         if not ext or image.size > it.guild.filesize_limit:
             return await it.response.send_message("❌ Mets une image (png, jpg, gif, webp) de moins de 10 Mo.", ephemeral=True)
         try:  # le formulaire doit s'ouvrir en moins de 3 secondes

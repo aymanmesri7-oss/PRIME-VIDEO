@@ -42,8 +42,22 @@ async def test():
     form.bouton._value, form.lien._value = "Voir", "nimporte"
     it.followup.send.reset_mock(); it.message = object()
     await form.on_submit(it)
-    it.response.edit_message.assert_awaited_once()
+    it.edit_original_response.assert_awaited()
     assert "enlevé le bouton" in it.followup.send.call_args[0][0]
+    # plusieurs images d'un coup : en galerie sous le texte, les grosses allégées, le reste refusé
+    import io, os; from PIL import Image
+    def piece(nom, type_, taille):
+        f = io.BytesIO(); Image.frombytes("RGB", taille, os.urandom(taille[0] * taille[1] * 3)).save(f, "PNG")
+        return N(filename=nom, content_type=type_, read=AsyncMock(return_value=f.getvalue()))
+    it = MagicMock(guild=g, channel=paie, message=None, response=AsyncMock(), followup=AsyncMock(), edit_original_response=AsyncMock())
+    await m.ouvrir(it, "Preuves de paie (dorée)", None, None); form = it.response.send_modal.call_args[0][0]; d = form.to_dict()["components"]
+    assert len(d) == 4 and d[1]["component"]["type"] == 19 and d[1]["component"]["max_values"] == 9
+    form.texte._value, form.bouton._value, form.lien._value = "Preuves", "", ""
+    form.images._values = [piece("a.png", "image/png", (50, 50)), piece("b.png", "image/png", (1500, 1000)), piece("c.mp4", "video/mp4", (5, 5))]
+    await form.on_submit(it); vue = it.followup.send.call_args_list[0].kwargs["view"]; assert "c.mp4" in it.followup.send.call_args[0][0]
+    await vue.envoyer(it); k = paie.send.call_args.kwargs; noms = [f.filename for f in k["files"]]; assert noms[1:] == ["photo_1.png", "photo_2.webp"], noms
+    comp = k["view"].to_components()[0]["components"]; assert [c["type"] for c in comp][0] == 12 and len(comp[-1]["items"]) == 2
+    encore = m.Formulaire(vue.b); encore.texte._value, encore.bouton._value, encore.lien._value = "Autre texte", "", ""; await encore.on_submit(it); assert len(vue.b.photos) == 2  # « Modifier » sans images : elles restent
 
 if __name__ == "__main__":
     asyncio.run(test()); print("test ok")

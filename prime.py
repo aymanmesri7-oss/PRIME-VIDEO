@@ -152,6 +152,7 @@ def copie(salon, message, fichiers):
     image = [n for n in medias if not n.endswith((".mp4", ".mov", ".webm"))]
     video = [n for n in medias if n not in image]
     b.image = (image[0], fichiers[image[0]]) if image else None
+    b.photos = [(n, fichiers[n]) for n in image[1:]]
     b.video = (video[0], fichiers[video[0]]) if video else None
     if bouton:
         b.bouton, b.lien = bouton["label"], bouton["url"]
