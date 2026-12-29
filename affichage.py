@@ -5,6 +5,7 @@ import discord
 from discord.ext import tasks
 import bureau
 import messages
+import passages
 import rangs
 import saisons
 import subs
@@ -98,3 +99,7 @@ async def boucle(prime):
         await actualiser(prime, guild)
     except Exception as ex:  # lecture en panne : les images d'avant restent, on réessaie au tour suivant
         print("Affichage:", repr(ex))
+    try:
+        await passages.tenir(prime, guild)
+    except Exception as ex:
+        print("Passages:", repr(ex))
