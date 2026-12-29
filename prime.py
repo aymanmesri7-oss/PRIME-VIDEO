@@ -11,7 +11,6 @@ import horaires
 import messages
 import rangs
 import subs
-import verif
 
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
 SALONS = {"grille-de-paie": "Grille de paiement (rouge)", "voir-mes-subs": "Découvre tes subs", "preuves-de-paie": "Preuves de paie (rouge)", "inviter-un-ami": "Inviter un ami", "champion": "Champion", "roue": "La roue", "challenge": "Challenge", "』lien": "Texte lien",
@@ -53,10 +52,6 @@ class Prime(discord.Client):
             print("Présentation:", await reprendre(self, *PRESENTATION))
         except Exception as ex:  # rien n'est perdu : le message d'Estelle reste
             print("Présentation:", repr(ex))
-        try:
-            await verif.tout(self)
-        except Exception as ex:
-            print("Vérif:", repr(ex))
         for bot in (self.estelle, self):
             try:
                 await horaires.tout_corriger(bot)
