@@ -116,8 +116,8 @@ Nos VA sont au Bénin 🇧🇯 et à Madagascar 🇲🇬. Ici, tu parles **direc
 # :prime_cloche: PASSE TON ENTRETIEN
 **C'est en vocal, sur ce serveur. Choisis une heure et viens.**
 ---
-# 🇧🇯 10h • 15h • 20h
-# 🇲🇬 12h • 17h • 22h
+# 🇧🇯 14h • 19h
+# 🇲🇬 16h • 21h
 ---
 ## :prime_fleche: À L'HEURE, APPUIE SUR LE BOUTON"""),
     "Témoignages (dorée)": (OR, "temoignages_or.png", """## :prime_micro: ILS BOSSENT AVEC NOUS
@@ -126,16 +126,16 @@ Nos VA sont au Bénin 🇧🇯 et à Madagascar 🇲🇬. Ici, tu parles **direc
 :prime_fleche: **Lis leurs messages juste en dessous**
 :prime_diamant: **Le prochain témoignage, c'est peut-être le tien !**"""),
     "Entretien Instagram": (ROUGE, "instagram.png", """## :prime_micro: REJOINS-NOUS SUR INSTAGRAM
-**Viens passer ton entretien, y'en a 3 par jour !**
+**Viens passer ton entretien, y'en a 2 par jour !**
 ---
 ### :prime_cloche: LES HORAIRES
-🇧🇯 **10h • 15h • 20h** au Bénin
-🇲🇬 **12h • 17h • 22h** à Madagascar
+🇧🇯 **14h • 19h** au Bénin
+🇲🇬 **16h • 21h** à Madagascar
 ---
 :prime_fleche: **Choisis ton heure et entre dans #ENTRETIEN**
 :prime_diamant: **L'équipe PRIME t'attend !**"""),
 }
-for h in (10, 15, 20):  # heures du Bénin ; Madagascar = +2h
+for h in (14, 19):  # heures du Bénin ; Madagascar = +2h
     MODELES[f"Rappel {h}h"] = (OR, "direct_rappel.png", f"""@everyone
 # :prime_cloche: ENTRETIEN DANS 10 MIN
 **Tu veux rejoindre l'équipe PRIME ? C'est maintenant.**
@@ -148,10 +148,10 @@ MODELES["On est en entretien"] = (OR, "direct_cours.png", """# :prime_micro: ON 
 ---
 ## :prime_fleche: APPUIE ICI POUR ENTRER""")
 MODELES["Fin de journée (à demain)"] = (OR, "direct_demain.png", """# :prime_cloche: FINI POUR AUJOURD'HUI
-**Tu l'as raté ? Reviens demain, il y en a 3 :**
+**Tu l'as raté ? Reviens demain, il y en a 2 :**
 ---
-# 🇧🇯 10h • 15h • 20h
-# 🇲🇬 12h • 17h • 22h""")
+# 🇧🇯 14h • 19h
+# 🇲🇬 16h • 21h""")
 # formation : salon -> (titre, phrase). La vidéo est en bas du cadre ; emplacement.mp4 = vidéo noire en attendant la vraie.
 ETAPES = {"créer-un-compte": "CRÉE TON COMPTE", "activer-la-2fa": "ACTIVE LA 2FA", "le-warm-up": "LE WARM-UP", "la-publication": "LA PUBLICATION", "le-secret": "LE SECRET"}
 for i, (salon, nom) in enumerate(ETAPES.items(), 1):
@@ -163,9 +163,9 @@ for i, (salon, nom) in enumerate(ETAPES.items(), 1):
 # envoyés un par un sous « Texte lien » : un appui long suffit pour en copier un seul
 TEXTES_LIEN = ["come say hiii 💕", "come chat with meee 🎀", "don’t be shyyy 🥺", "text meee 💌", "come talkkk 🤭", "hiii youuu 💕", "dm meee 🎀", "let’s chattt 💬", "heyyy cutieee 🥰", "come hereee 🤭", "say hiii babeee 💕", "message meee 💌", "come chillll 🧸"]
 VOCAL = ("🎙️ REJOINDRE LE VOCAL", "#ENTRETIEN")
-BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 10h", "Rappel 15h", "Rappel 20h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
+BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 14h", "Rappel 19h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
-VIDEOS = {"Bienvenue chez PRIME": "bienvenue.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)} | {"Texte lien": "emplacement.mp4"}  # tout en bas du cadre
+VIDEOS = {"Bienvenue chez PRIME": "bienvenue_14h.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)} | {"Texte lien": "emplacement.mp4"}  # tout en bas du cadre
 
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}

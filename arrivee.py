@@ -26,8 +26,8 @@ TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
 C'est **une simple discussion en vocal** avec nous. On t'explique le travail, tu poses tes questions.
 **Pas de stress : viens comme tu es, à l'heure et motivé.**
 
-🇧🇯 **10h • 15h • 20h**
-🇲🇬 **12h • 17h • 22h**
+🇧🇯 **14h • 19h**
+🇲🇬 **16h • 21h**
 :or_fleche: Choisis ton heure et entre ici : #ENTRETIEN
 ---
 ### :or_piece: ET APRÈS ?
@@ -119,7 +119,7 @@ async def accueillir(va, annoncer=True):
 async def message_recrue(va, place):
     image = await bureau.carte(va, bureau.RECRUE)
     b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
-    b.video = ("bienvenue.mp4", (messages.IMAGES / "bienvenue.mp4").read_bytes())
+    b.video = ("bienvenue_14h.mp4", (messages.IMAGES / "bienvenue_14h.mp4").read_bytes())
     return b
 
 async def message_equipe(va, place, parrain):

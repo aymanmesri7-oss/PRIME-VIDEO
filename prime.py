@@ -7,6 +7,7 @@ import saisons
 import arrivee
 import invitation
 import liens
+import horaires
 import messages
 import rangs
 import subs
@@ -51,6 +52,11 @@ class Prime(discord.Client):
             print("Présentation:", await reprendre(self, *PRESENTATION))
         except Exception as ex:  # rien n'est perdu : le message d'Estelle reste
             print("Présentation:", repr(ex))
+        for bot in (self.estelle, self):
+            try:
+                await horaires.tout_corriger(bot)
+            except Exception as ex:  # ne doit jamais bloquer le démarrage
+                print("Horaires:", repr(ex))
         if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
             affichage.boucle.start(self)
 
