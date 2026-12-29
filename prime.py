@@ -53,7 +53,10 @@ class Prime(discord.Client):
             print("Présentation:", await reprendre(self, *PRESENTATION))
         except Exception as ex:  # rien n'est perdu : le message d'Estelle reste
             print("Présentation:", repr(ex))
-        await verif.tout(self)
+        try:
+            await verif.tout(self)
+        except Exception as ex:
+            print("Vérif:", repr(ex))
         for bot in (self.estelle, self):
             try:
                 await horaires.tout_corriger(bot)
