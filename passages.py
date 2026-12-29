@@ -1,4 +1,4 @@
-"""Dans « discussion » : PRIME annonce chaque passage de rang tout de suite, et les nouveaux subs une fois par heure."""
+"""Dans « discussion » : PRIME annonce chaque passage de rang tout de suite."""
 import asyncio, io, re
 from datetime import datetime, timedelta
 import discord
@@ -11,9 +11,8 @@ from carte_subs import BLANC, SOMBRE, arrondi, ecrire, large, nombre, police
 from tableaux import relief, sortir
 
 SALON = "discussion"
-TITRE_HEURE = "NOUVEAUX SUBS"
 RATTRAPAGE = timedelta(minutes=15)  # après un redémarrage, on regarde aussi ce qui s'est passé juste avant
-vu = {}  # {"saison": numéro, "subs": {qui: n}, "heure": la dernière heure annoncée}
+vu = {}  # {"saison": numéro, "subs": {qui: n}}
 
 def pluriel(n):
     return f"{nombre(n)} sub{'s' * (n > 1)}"
@@ -88,20 +87,3 @@ async def tenir(prime, guild, maintenant=None):
             vu["subs"] = {**vu["subs"], qui: apres[qui]} if vu["saison"] == numero else avant
             vu["saison"] = numero
     vu.update(saison=numero, subs=apres)
-    await heure(prime, guild, salon, joueurs, scores, periode if periode and maintenant < periode.fin else None, apres, maintenant)
-
-async def heure(prime, guild, salon, joueurs, scores, periode, apres, maintenant):
-    pile = maintenant.replace(minute=0, second=0, microsecond=0)
-    if vu.get("heure") == pile:
-        return
-    faits = scores(await subs.lire(pile - timedelta(hours=1), pile))
-    faits = sorted(((q, n) for q, n in faits.items() if n > 0), key=lambda x: (-x[1], x[0]))[:25]
-    if faits and not any(TITRE_HEURE in e for e in await deja(prime, salon, pile)):
-        lignes = []
-        for q, n in faits:
-            badge = subs.rang(guild, apres.get(q, 0))
-            total = f" · {nombre(apres.get(q, 0))} cette saison" if periode else ""
-            lignes.append(f":{badge or 'prime_diamant'}: {joueurs[q].mention} **+{pluriel(n)}{total}**")
-        b = messages.Brouillon(salon, messages.ROUGE, None, f"### :prime_feu: {TITRE_HEURE}\n" + "\n".join(lignes))
-        await salon.send(view=b.message(), allowed_mentions=discord.AllowedMentions.none(), silent=True)
-    vu["heure"] = pile

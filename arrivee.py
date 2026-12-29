@@ -82,23 +82,36 @@ async def alerter(guild, texte):
         except discord.HTTPException:
             pass
 
+def role_attente(guild):
+    """Le rôle « en attente » de PRIME | RECRUTEMENT, quels que soient la police, les accents et les emojis."""
+    nu = lambda nom: re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", nom).lower())
+    return next((r for r in guild.roles if not r.managed and not r.permissions.administrator and "attente" in nu(r.name)), None)
+
+async def donner(membre, role, nom):
+    """Donne ce rôle s'il ne l'a pas. -> True s'il l'a à la fin"""
+    guild = membre.guild
+    if not role:
+        await alerter(guild, f"❌ Pas de rôle « {nom} » trouvé pour {membre.mention}.")
+        return False
+    if any(r.id == role.id for r in membre.roles):
+        return True
+    try:
+        await membre.add_roles(role)
+        return True
+    except discord.HTTPException as ex:
+        await alerter(guild, f"❌ Rôle {role.name} pas donné à {membre.mention} ({ex}). Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
+        return False
+
 async def accueillir(va, annoncer=True):
     """-> True si le bureau vient d'être créé."""
     if va.bot or va.guild.id != rangs.SERVEUR_ID:
         return False
     guild, salon, nouveau = va.guild, None, False
+    await donner(va, role_va(guild), "VA")  # d'abord le rôle, ensuite le bureau
     try:
         salon, nouveau = await creer(va)
     except discord.HTTPException as ex:
         await alerter(guild, f"❌ Bureau de {va.mention} pas créé ({ex}). Donne à PRIME la permission « Gérer les salons », puis tape /bureaux.")
-    if nouveau or not salon:
-        if role := role_va(guild):
-            try:
-                await va.add_roles(role)
-            except discord.HTTPException:
-                await alerter(guild, f"❌ Rôle {role.name} pas donné à {va.mention}. Donne à PRIME « Gérer les rôles » et mets son rôle au-dessus de {role.name}.")
-        else:
-            await alerter(guild, f"❌ Pas de rôle « VA » trouvé pour {va.mention}.")
     vu = bureau.estelle.get_guild(guild.id) if bureau.estelle else None
     if nouveau:
         try:
@@ -199,6 +212,12 @@ async def bienvenue(va):
     else:
         print("Bienvenue: salon « général » introuvable")
     return place, await en_prive(va, b)
+
+async def recrue(va):
+    """Une arrivée sur PRIME | RECRUTEMENT : le rôle « en attente », puis la bienvenue."""
+    if not va.bot:
+        await donner(va, role_attente(va.guild), "en attente")
+        await bienvenue(va)
 
 async def rattraper(guild):
     """/bureaux : crée le bureau des VA qui n'en ont pas. -> nombre créé"""

@@ -38,15 +38,13 @@ async def test():
     assert len(s.msgs) == 1 and "<@5> PASSE BRONZE III !" in txt() and "Vient d'atteindre 50 subs cette saison" in txt() and "ARGENT I, à 100 subs" in txt() and s.msgs[0].ping["users"] == [5] and s.msgs[0].fichiers == 1
     await a(14, 28); p.vu.clear(); await a(14, 30); assert len(s.msgs) == 1  # redémarrage : pas de doublon
     p.vu.clear(); PASSE.append((J(14, 32), "aina", 45)); await a(14, 36); assert len(s.msgs) == 2 and "<@6> PASSE ARGENT I !" in txt() and "plus haut rang" in txt()  # arrivé pendant le redémarrage : pas oublié
-    await a(15, 2); assert len(s.msgs) == 3 and p.TITRE_HEURE in txt() and txt().index("<@6> **+45 subs · 105") < txt().index("<@5> **+4 subs · 52") and s.msgs[2].silent and s.msgs[2].ping == {"parse": []} and "<@7>" not in txt()
-    await a(15, 4); p.vu.clear(); await a(15, 6); assert len(s.msgs) == 3
-    await a(16, 1); assert len(s.msgs) == 3  # une heure sans sub : pas de message
+    await a(15, 2); await a(16, 1); assert len(s.msgs) == 2  # des subs sans nouveau rang : aucun message
     PASSE.append((J(16, 5), "koffi", 50)); s.panne = True
     try: await a(16, 6); assert 0
     except discord.HTTPException: s.panne = False
-    await a(16, 8); assert len(s.msgs) == 4 and "<@5> PASSE ARGENT I" in txt()  # envoi raté : on réessaie
+    await a(16, 8); assert len(s.msgs) == 3 and "<@5> PASSE ARGENT I" in txt()  # envoi raté : on réessaie
     subs.courante = subs.Saison(2, J(16, 10), J(16, 10) + subs.QUINZAINE); PASSE.append((J(16, 20), "koffi", 55)); await a(16, 22)
-    assert len(s.msgs) == 5 and "<@5> PASSE BRONZE III" in txt()  # nouvelle saison : on repart de zéro
-    subs.courante = None; await a(16, 24); await a(16, 26); assert len(s.msgs) == 5
+    assert len(s.msgs) == 4 and "<@5> PASSE BRONZE III" in txt()  # nouvelle saison : on repart de zéro
+    subs.courante = None; await a(16, 24); await a(16, 26); assert len(s.msgs) == 4
     for badge, _ in rangs.RANGS: assert p.dessiner("Jean-Baptiste Emmanuel", badge, 1000)
 asyncio.run(test()); print("ok")

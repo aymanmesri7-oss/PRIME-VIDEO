@@ -32,7 +32,7 @@ def serveur():
     g.create_text_channel = AsyncMock(side_effect=salon); return g
 
 def va(i, nom, bot=False):
-    v = VA(id=i, name=nom, display_name=nom, bot=bot, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), send=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
+    v = VA(id=i, name=nom, display_name=nom, bot=bot, roles=[], guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), send=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
 
 async def test():
     g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON); quest = await g.create_text_channel("『』qui-t-a-invité")
@@ -53,6 +53,8 @@ async def test():
     # permissions manquantes : les admins sont prévenus, le reste continue
     admin.send.reset_mock(); z = va(70, "Zoe"); z.add_roles.side_effect = refus; await a.accueillir(z); assert "Rôle" in admin.send.call_args.args[0] and a.bureau_de(g, 70)
     g.create_text_channel.side_effect = refus; await a.accueillir(va(71, "Lea")); bienvenue.send.reset_mock(); await a.accueillir(va(72, "Leo")); assert any("Gérer les salons" in c.args[0] for c in admin.send.call_args_list) and bienvenue.send.called  # bienvenue même sans bureau
+    g.create_text_channel.side_effect = None; g.create_text_channel.side_effect = refus; y = va(73, "Yao"); await a.accueillir(y); y.add_roles.assert_awaited_once()  # le rôle VA est donné même si le bureau échoue
+    y.roles = [g.roles[1]]; await a.accueillir(y); y.add_roles.assert_awaited_once()  # déjà VA : rien à redonner
     # /bureaux rattrape ceux qui n'ont pas de bureau, sans annonce
     g = serveur(); r = va(3, "Koffi"); chef = va(4, "Boss"); chef.guild_permissions = perms(True); g.roles[1].members = [r, chef]
     bureau.parleur = N(get_guild=lambda i: g); assert await a.rattraper(g) == 1 and await a.rattraper(g) == 0
@@ -81,11 +83,11 @@ async def test():
     postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul
     pl.send.side_effect = refus; postes.clear(); i = clic(); await invitation.repondre(i, ami); assert jr.send.await_count == 1 and adm.send.called and "réessaie" in i.followup.send.call_args.args[0]
     # PRIME | RECRUTEMENT : PRIME souhaite la bienvenue (il y a une vidéo), sans créer de bureau
-    rec = serveur(); rec.id = a.RECRUTEMENT_ID; pl = await rec.create_text_channel("『💭』général"); qui = await rec.create_text_channel("╰-➤{ 🔊 ENTRETIEN }")
+    rec = serveur(); rec.id = a.RECRUTEMENT_ID; rec.roles.append(role(9, "⏳・𝐄𝐧 𝐚𝐭𝐭𝐞𝐧𝐭𝐞", 1)); pl = await rec.create_text_channel("『💭』général"); qui = await rec.create_text_channel("╰-➤{ 🔊 ENTRETIEN }")
     w = va(80, "Max")
     p = prime.Prime(None); await p.on_member_join(w); await p.on_member_join(va(81, "bot", True))
     pl.send.assert_awaited_once(); txt = str(pl.send.call_args.kwargs["view"].to_components()); assert "BIENVENUE <@80>" in txt and qui.mention in txt
-    assert len(rec.text_channels) == 2 and not w.add_roles.called
+    assert len(rec.text_channels) == 2 and w.add_roles.await_args.args[0].id == 9 and w.add_roles.await_count == 1  # le rôle « en attente »
     assert [f.filename for f in pl.send.call_args.kwargs["files"]] == ["bienvenue.webp", "bienvenue_v3.mp4"]
     # la même bienvenue part aussi en privé ; MP fermés : celle du salon part quand même
     w.send.assert_awaited_once(); prive = w.send.call_args.kwargs; assert str(prive["view"].to_components()) == txt and [f.filename for f in prive["files"]] == ["bienvenue.webp", "bienvenue_v3.mp4"] and all(f.fp.read(1) for f in prive["files"])
