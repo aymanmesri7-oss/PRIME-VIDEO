@@ -17,6 +17,11 @@ TEXTE = """## :prime_trophee: BIENVENUE {va}
 :prime_video: **Regarde cette vidéo.**
 :prime_fleche: Ensuite, descends **tout en bas du serveur** : c'est ton bureau{bureau}
 Là-bas, **tout est expliqué**."""
+TEXTE_PRIVE = """## :prime_trophee: BIENVENUE {va}
+**On te souhaite la bienvenue chez PRIME INSTAGRAM !**
+---
+:prime_fleche: Ton **bureau** est prêt, **tout en bas du serveur**.
+Là-bas, **tout est expliqué**. Et dis-nous **qui t'a invité** !"""
 REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
 RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, juste la bienvenue
 TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
@@ -126,9 +131,11 @@ async def accueillir(va, annoncer=True):
         except discord.HTTPException as ex:
             await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans « bienvenue ».")
         try:
-            await invitation.demander(vu, va)
+            await invitation.demander(vu, va, salon)
         except discord.HTTPException as ex:
-            await alerter(guild, f"❌ {va.mention} pas appelé dans « {invitation.QUESTION} » ({ex}).")
+            await alerter(guild, f"❌ La question « qui t'a invité » n'est pas partie dans le bureau de {va.mention} ({ex}).")
+        prive = await en_prive(va, await message_prive(va, salon or guild.text_channels[0], bool(salon)))
+        print(f"Arrivée sur Instagram: {va.name} | bureau {bool(salon)} | privé {prive}")
     return nouveau
 
 async def message_recrue(va, place):
@@ -146,6 +153,13 @@ async def message_equipe(va, place, parrain):
     b.video = (VIDEO, (messages.IMAGES / VIDEO).read_bytes())
     return b
 
+async def message_prive(va, salon, a_un_bureau):
+    """La bienvenue de PRIME | INSTAGRAM en message privé, avec un bouton vers son bureau."""
+    b = messages.Brouillon(salon, messages.ROUGE, (IMAGE, await bureau.carte(va, bureau.ARRIVEE)), TEXTE_PRIVE.format(va=va.mention))
+    if a_un_bureau:
+        b.bouton, b.lien = "OUVRIR MON BUREAU", salon.jump_url
+    return b
+
 def chez_prime(guild):
     return (bureau.parleur and bureau.parleur.get_guild(guild.id)) or guild
 
@@ -157,7 +171,7 @@ async def sa_bienvenue(va):
             return m
 
 async def en_prive(va, b):
-    """PRIME | RECRUTEMENT seulement : la même bienvenue en message privé. -> False si ses MP sont fermés"""
+    """La bienvenue en message privé. -> False si ses MP sont fermés"""
     try:
         await va.send(view=b.message(), files=b.fichiers())
         return True

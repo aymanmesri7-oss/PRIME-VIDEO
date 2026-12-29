@@ -26,9 +26,10 @@ def serveur():
         c = N(name=nom, channels=[]); g.categories.append(c); return c
     g.create_category = AsyncMock(side_effect=cat)
     async def salon(nom, category=None, overwrites=None):
-        s = N(id=len(g.text_channels) + 100, name=nom, position=len(g.text_channels), category=category, overwrites=overwrites or {}, mention=f"<#{nom}>", guild=g, send=AsyncMock(), delete=AsyncMock())
+        s = N(id=len(g.text_channels) + 100, name=nom, position=len(g.text_channels), jump_url="https://discord.com/channels/1/2", category=category, overwrites=overwrites or {}, mention=f"<#{nom}>", guild=g, send=AsyncMock(), delete=AsyncMock())
         if category: category.channels.append(s)
         g.text_channels.append(s); return s
+    g.get_channel = lambda i: next((s for s in g.text_channels if s.id == i), None)
     g.create_text_channel = AsyncMock(side_effect=salon); return g
 
 def va(i, nom, bot=False):
@@ -41,7 +42,7 @@ async def test():
     s, = [s for s in g.text_channels if s.name.startswith("🏠")]
     assert s.name == "🏠・koffi" and s.category.name == a.CATEGORIE and s.overwrites[g.default_role].view_channel is False and s.overwrites[k].send_messages and len(s.overwrites) == 4
     assert k.add_roles.call_args.args[0].id == 6 and b_poster.await_args.kwargs == {"prevenir": True}  # le rôle VA simple, pas manager ni admin
-    assert bienvenue.send.await_count == 2 and quest.send.await_count == 2 and "invité par" not in str(bienvenue.send.call_args.kwargs["view"].to_components()); assert "<@3>" in quest.send.call_args.args[0]  # la bienvenue part à chaque arrivée, sans attendre sa réponse
+    assert bienvenue.send.await_count == 2 and not quest.send.called and "invité par" not in str(bienvenue.send.call_args.kwargs["view"].to_components()); assert "prime_parrain" in str(s.send.call_args_list[0].kwargs["view"].to_components()) and s.send.await_count == 2; assert k.send.await_count == 2 and "OUVRIR MON BUREAU" in str(k.send.call_args.kwargs["view"].to_components()) and [f.filename for f in k.send.call_args.kwargs["files"]] == [a.IMAGE]  # la bienvenue part à chaque arrivée, sans attendre sa réponse
     k2 = va(4, "Koffi"); await a.accueillir(k2); assert a.bureau_de(g, 4) is not s  # même prénom : son propre bureau
     for i in range(10, 29): await a.accueillir(va(i, f"v{i}"))
     assert [len(c.channels) for c in g.categories] == [20, 1] and g.categories[1].name.endswith(" 2")
@@ -77,11 +78,17 @@ async def test():
     for faux in (w, va(82, "bot", True)): i = clic(); await invitation.repondre(i, faux); i.response.send_message.assert_awaited_once()
     assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict()); w.send.assert_not_called()  # rien en privé sur INSTAGRAM
     await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
-    appel.delete.assert_awaited_once(); appel.delete.reset_mock()
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
     assert not par.send.called and len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE, a.VIDEO]
     txt = str(postes[0].components[0].to_dict()); assert "BIENVENUE <@80>" in txt and "invité par <@81>" in txt and "<@81>" in str(jr.send.call_args.kwargs["view"].to_components())
-    appel.delete.assert_awaited_once(); autre.delete.assert_not_called()
+    # dans son bureau : la question s'efface après la réponse, et l'équipe ne peut pas répondre à sa place
+    chez = await g.create_text_channel("🏠・max", overwrites={w: 1}); ic = clic(); ic.channel, ic.message = chez, N(delete=AsyncMock()); ic.user = ami
+    await invitation.repondre(ic, w); assert "C'est au VA" in ic.response.send_message.call_args.args[0] and not ic.message.delete.called
+    ic.user = w; await invitation.repondre(ic, None); ic.message.delete.assert_awaited_once()
+    # les anciens appels publics passent dans le bureau
+    public = N(author=N(id=77), components=[], content="👆 <@80> dis-nous **qui t'a invité**", mentions=[w], delete=AsyncMock())
+    async def vieux(limit): yield public
+    q.history = vieux; await invitation.demenager(N(user=N(id=77), get_guild=lambda i: g)); public.delete.assert_awaited_once(); assert "prime_parrain" in str(chez.send.call_args.kwargs["view"].to_components())
     postes.clear(); await invitation.repondre(clic(), None); assert "invité par" not in str(postes[0].components[0].to_dict()) and jr.send.await_count == 1  # venu tout seul
     pl.send.side_effect = refus; postes.clear(); i = clic(); await invitation.repondre(i, ami); assert jr.send.await_count == 1 and adm.send.called and "réessaie" in i.followup.send.call_args.args[0]
     # PRIME | RECRUTEMENT : PRIME souhaite la bienvenue (il y a une vidéo), sans créer de bureau

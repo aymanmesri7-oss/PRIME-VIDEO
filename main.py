@@ -138,6 +138,10 @@ class Bot(discord.Client):
     async def on_ready(self):
         await tenir_liens(self)
         await prime.tenir(self)
+        try:
+            await invitation.demenager(self)
+        except discord.HTTPException as ex:
+            print("Invitation:", repr(ex))
 
     async def on_voice_state_update(self, _membre, avant, apres):
         await vocal.mouvement(self, avant, apres)

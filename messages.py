@@ -41,7 +41,7 @@ De **0,50 $** à **1,00 $** par sub.
 :prime_un: Envoie-lui **ce lien** :
 https://discord.gg/RdkKa3yHB
 :prime_deux: Il rejoint le Discord et passe **son entretien**
-:prime_trois: Il te choisit dans #qui-t-a-invité
+:prime_trois: Il choisit ton pseudo dans **son bureau**
 ---
 ### :prime_argent: CE QUE TU GAGNES
 **Il rejoint l'équipe = 0,10 $**
@@ -58,7 +58,7 @@ https://discord.gg/RdkKa3yHB
 **1.** Envoie-lui **ce lien** :
 https://discord.gg/RdkKa3yHB
 **2.** Il rejoint ce Discord et passe **son entretien**
-**3.** Une fois pris, il te choisit dans **qui-t-a-invité**, sur PRIME | INSTAGRAM
+**3.** Une fois pris, il choisit ton pseudo dans **son bureau**, sur PRIME | INSTAGRAM
 ---
 ### :or_piece: CE QUE TU GAGNES
 **Il rejoint l'équipe = 0,10 $**
