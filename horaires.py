@@ -8,7 +8,7 @@ import messages
 import prime
 
 CHANGEMENTS = [(r"10h • 15h • 20h", "14h • 19h"), (r"12h • 17h • 22h", "16h • 21h"), (r"y'en a 3 par jour", "y'en a 2 par jour"), (r"il y en a 3\b", "il y en a 2")]
-VIDEOS = {"bienvenue.mp4": "bienvenue_14h.mp4"}
+VIDEOS = {"bienvenue.mp4": "bienvenue_v3.mp4", "bienvenue_14h.mp4": "bienvenue_v3.mp4"}
 RESTE = re.compile(r"\b(10|15|20) ?h\b.*\b(15|20) ?h\b", re.S)  # une heure d'avant, écrite autrement
 
 def neuf(texte):

@@ -165,7 +165,7 @@ TEXTES_LIEN = ["come say hiii 💕", "come chat with meee 🎀", "don’t be shy
 VOCAL = ("🎙️ REJOINDRE LE VOCAL", "#ENTRETIEN")
 BOUTONS = dict.fromkeys(("Annonce entretiens (dorée)", "Rappel 14h", "Rappel 19h", "On est en entretien"), VOCAL) | {"Bienvenue chez PRIME": ("Passer mon entretien", "#instagram"), "Témoignages (dorée)": ("Passer mon entretien", "#instagram"), "Grille de paiement (dorée)": ("Passer mon entretien", "#instagram"), "Preuves de paie (dorée)": ("Passer mon entretien", "#instagram"), "Entretien Instagram": ("Rejoindre le vocal", "#ENTRETIEN")}
 
-VIDEOS = {"Bienvenue chez PRIME": "bienvenue_14h.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)} | {"Texte lien": "emplacement.mp4"}  # tout en bas du cadre
+VIDEOS = {"Bienvenue chez PRIME": "bienvenue_v3.mp4"} | {f"Étape {i}": "emplacement.mp4" for i in range(1, 6)} | {"Texte lien": "emplacement.mp4"}  # tout en bas du cadre
 
 EMOJIS = collections.defaultdict(dict)  # id du bot -> {nom: emoji animé} : chaque bot a les siens, remplis au démarrage
 SECOURS = {"prime_micro": "🎙️", "prime_cloche": "🔔", "prime_fleche": "👉", "prime_diamant": "💎", "prime_piece": "🪙", "prime_calendrier": "📅", "prime_courbe": "📈"}

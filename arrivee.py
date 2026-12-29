@@ -119,7 +119,7 @@ async def accueillir(va, annoncer=True):
 async def message_recrue(va, place):
     image = await bureau.carte(va, bureau.RECRUE)
     b = messages.Brouillon(place, messages.OR, ("bienvenue.webp", image), TEXTE_RECRUE.format(va=va.mention))
-    b.video = ("bienvenue_14h.mp4", (messages.IMAGES / "bienvenue_14h.mp4").read_bytes())
+    b.video = ("bienvenue_v3.mp4", (messages.IMAGES / "bienvenue_v3.mp4").read_bytes())
     return b
 
 async def message_equipe(va, place, parrain):
