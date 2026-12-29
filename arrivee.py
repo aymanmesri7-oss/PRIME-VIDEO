@@ -1,5 +1,5 @@
 """PRIME accueille les VA sur PRIME | INSTAGRAM : rôle, bureau 🏠, message dans « bienvenue ». Il supprime le bureau de ceux qui partent."""
-import asyncio, io, re, unicodedata
+import asyncio, datetime, io, re, unicodedata
 import discord
 import bureau
 import invitation
@@ -218,8 +218,32 @@ async def bienvenue(va):
 async def recrue(va):
     """Une arrivée sur PRIME | RECRUTEMENT : le rôle « en attente », puis la bienvenue."""
     if not va.bot:
-        await donner(va, role_attente(va.guild), "en attente")
-        await bienvenue(va)
+        traites.add((va.id, va.joined_at))
+        role = await donner(va, role_attente(va.guild), "en attente")
+        place, prive = await bienvenue(va)
+        print(f"Arrivée sur Recrutement: {va.name} | rôle {role} | général {bool(place)} | privé {prive}")
+
+traites = set()  # {(membre, arrivé quand)} : une seule bienvenue par arrivée
+FENETRE = datetime.timedelta(hours=3)
+
+async def oublies(prime):
+    """Filet de sécurité : si Discord n'a pas signalé une arrivée récente au bot, il l'accueille quand même."""
+    maintenant = discord.utils.utcnow()
+    for sid in (RECRUTEMENT_ID, rangs.SERVEUR_ID):
+        if not (guild := prime.get_guild(sid)):
+            continue
+        for va in [m async for m in guild.fetch_members(limit=None)]:  # la vraie liste de Discord, pas celle en mémoire
+            if va.bot or not va.joined_at or (va.id, va.joined_at) in traites or not datetime.timedelta(seconds=45) < maintenant - va.joined_at < FENETRE:
+                continue
+            traites.add((va.id, va.joined_at))
+            if sid == rangs.SERVEUR_ID:
+                fait = va.guild_permissions.administrator or bureau_de(guild, va.id)
+            else:
+                place = general(guild)
+                fait = place and any([m.author.id == prime.user.id and va.mention in str([c.to_dict() for c in m.components]) async for m in place.history(limit=200, after=va.joined_at)])
+            print(f"Arrivée vérifiée: {va.name} sur {guild.name}, {va.joined_at:%H:%M:%S} UTC, déjà accueilli : {bool(fait)}")
+            if not fait:
+                await (recrue if sid == RECRUTEMENT_ID else accueillir)(va)
 
 async def rattraper(guild):
     """/bureaux : crée le bureau des VA qui n'en ont pas. -> nombre créé"""

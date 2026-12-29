@@ -32,7 +32,7 @@ def serveur():
     g.create_text_channel = AsyncMock(side_effect=salon); return g
 
 def va(i, nom, bot=False):
-    v = VA(id=i, name=nom, display_name=nom, bot=bot, roles=[], guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), send=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
+    v = VA(id=i, name=nom, display_name=nom, bot=bot, roles=[], joined_at=None, guild=g, mention=f"<@{i}>", add_roles=AsyncMock(), send=AsyncMock(), guild_permissions=perms()); g.gens[i] = v; return v
 
 async def test():
     g = serveur(); bienvenue = await g.create_text_channel("『👋』bienvenue"); admin = await g.create_text_channel(liens.SALON); quest = await g.create_text_channel("『』qui-t-a-invité")
@@ -102,7 +102,21 @@ async def test():
         await a.commande(it, w); pl.send.assert_awaited_once(); assert "BIENVENUE <@80>" in str(pl.send.call_args.kwargs["view"].to_components()) and "✅" in it.followup.send.call_args.args[0]
     pl.send.side_effect = refus; await a.commande(it, w); assert "❌" in it.followup.send.call_args.args[0]
     it.guild_id = a.RECRUTEMENT_ID; await a.commande(it, ferme); dit = it.followup.send.call_args.args[0]; assert "✅ Envoyé : " in dit and "❌ Pas envoyé en privé" in dit
-asyncio.run(test()); print("test ok")
+async def oubli():
+    """Discord n'a pas signalé l'arrivée : le filet de sécurité accueille, une seule fois."""
+    import datetime
+    rec = serveur(); rec.id = a.RECRUTEMENT_ID; rec.name = "R"; rec.roles.append(role(9, "En attente", 1)); pl = await rec.create_text_channel("『💭』général")
+    il_y_a = lambda **k: discord.utils.utcnow() - datetime.timedelta(**k); p = N(user=N(id=50), get_guild=lambda i: rec if i == a.RECRUTEMENT_ID else None)
+    neuf, ancien, instant, vu = va(90, "Neuf"), va(91, "Ancien"), va(92, "Instant"), va(93, "Vu")
+    neuf.joined_at, ancien.joined_at, instant.joined_at, vu.joined_at = il_y_a(minutes=5), il_y_a(days=2), il_y_a(seconds=5), il_y_a(minutes=9)
+    async def fm(limit):
+        for m in (neuf, ancien, instant, vu): yield m
+    async def hist(limit, after): yield N(author=N(id=50), components=[N(to_dict=lambda: {"content": "BIENVENUE <@93>"})])
+    rec.fetch_members, pl.history = fm, hist
+    await a.oublies(p); await a.oublies(p)
+    pl.send.assert_awaited_once(); assert "<@90>" in str(pl.send.call_args.kwargs["view"].to_components()); neuf.send.assert_awaited_once(); neuf.add_roles.assert_awaited_once()
+    assert not (ancien.send.called or instant.send.called or vu.send.called)
+asyncio.run(test()); asyncio.run(oubli()); print("test ok")
 
 # Discord refuse « voir les membres » : PRIME redémarre sans, au lieu de rester éteint
 async def sans_reglage():

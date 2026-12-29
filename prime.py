@@ -2,6 +2,7 @@
 import asyncio, re
 import discord
 from discord import app_commands
+from discord.ext import tasks
 import affichage
 import saisons
 import arrivee
@@ -60,7 +61,18 @@ class Prime(discord.Client):
         if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
             affichage.boucle.start(self)
 
+        if not self.oublies.is_running():
+            self.oublies.start()
+
+    @tasks.loop(minutes=1)
+    async def oublies(self):
+        try:
+            await arrivee.oublies(self)
+        except Exception as ex:  # on réessaie à la minute suivante
+            print("Arrivées oubliées:", repr(ex))
+
     async def on_member_join(self, va):
+        print("Arrivée signalée:", va.name, "sur", va.guild.name)
         await (arrivee.recrue if va.guild.id == arrivee.RECRUTEMENT_ID else arrivee.accueillir)(va)
 
     async def on_raw_member_remove(self, depart):
