@@ -39,6 +39,8 @@ async def repondre(it, parrain):
         try:
             ancien = await arrivee.sa_bienvenue(va)
             if ancien and "invité par <@" in arrivee.bureau.resume(ancien):  # un seul parrain par personne
+                if chez_lui:
+                    await it.message.delete()
                 return await it.followup.send("✅ C'est déjà noté. Une erreur ? Écris-le dans ton bureau.", ephemeral=True)
             if parrain or not ancien:
                 await arrivee.souhaiter(va, parrain, ancien)
