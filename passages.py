@@ -114,7 +114,12 @@ async def tenir(prime, guild, maintenant=None):
 async def essai(prime, guild, pseudo="lej5708", badge="rang_bronze_1"):
     """Test demandé par Ayman le 31/12 : le vrai message, une seule fois, sans toucher aux rôles."""
     salon = next((s for s in guild.text_channels if SALON in s.name.lower()), None)
-    va = next((m for m in guild.members if m.name.lower() == pseudo), None)
+    tous = [m for g in (guild, *(g for g in prime.guilds if g != guild)) for m in g.members if not m.bot]
+    va = next((m for m in tous if m.name.lower() == pseudo), None) or next((m for m in tous if "minata" in m.display_name.lower()), None)
+    if va and va.guild != guild:
+        print("Essai de rang:", va.name, "n'est que sur", va.guild.name)
+    if not va:
+        print("Essai de rang: membres vus", [(g.name, [m.name for m in g.members if not m.bot]) for g in prime.guilds])
     marches = echelle(guild)
     i = next((i for i, (_, b) in enumerate(marches) if b == badge), None)
     if not salon or not va or i is None:
