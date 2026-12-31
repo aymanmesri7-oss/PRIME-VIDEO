@@ -26,7 +26,7 @@ async def test():
     assert await h.corriger(bot, a); t = str(prime.contenu([a.components[0].to_dict()]))
     assert "🇧🇯 14h • 19h" in t and "🇲🇬 16h • 21h" in t and "15h" not in t and "perso" in t and "REJOINDRE" in t and not await h.corriger(bot, a)
     w = vieux(salon, "BIENVENUE <@5>\n🇧🇯 **10h • 15h • 20h**", "bienvenue.webp", "bienvenue.mp4")
-    assert await h.corriger(bot, w) and w.noms == ["bienvenue.webp", "bienvenue_v3.mp4"] and "**14h • 19h**" in str(w.components[0].to_dict()) and "<@5>" in str(w.components[0].to_dict())
+    assert await h.corriger(bot, w) and w.noms == ["bienvenue.webp", "bienvenue_v4.mp4"] and "**14h • 19h**" in str(w.components[0].to_dict()) and "<@5>" in str(w.components[0].to_dict())
     assert not await h.corriger(bot, w)
     v = vieux(salon, "Bienvenue", "bienvenue.png", "bienvenue.mp4"); assert await h.corriger(bot, v)  # la vidéo seule suffit
     r = vieux(salon, "# FLEX", "flex.png"); assert not await h.corriger(bot, r) and not r.edit.called
