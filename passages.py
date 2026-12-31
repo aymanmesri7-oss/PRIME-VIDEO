@@ -1,8 +1,9 @@
-"""Dans « discussion » : PRIME annonce chaque passage de rang tout de suite."""
+"""Dans « discussion » : PRIME annonce chaque passage de rang tout de suite, et donne le rôle."""
 import asyncio, io, re
 from datetime import datetime, timedelta
 import discord
 from PIL import Image, ImageDraw
+import arrivee
 import bureau
 import messages
 import rangs
@@ -57,6 +58,27 @@ async def deja(prime, salon, depuis):
     """Ce que PRIME a écrit dans le salon depuis ce moment : après un redémarrage, pas de doublon."""
     return [str([c.to_dict() for c in m.components]) async for m in salon.history(limit=200, after=depuis) if m.author.id == prime.user.id]
 
+averti = set()  # un seul message aux admins par rôle qui coince
+
+async def attribuer(guild, joueurs, scores):
+    """Chaque VA porte le rôle de son rang, et un seul. Une nouvelle saison repart de zéro : le rôle suit."""
+    tous = dict(rangs.RANGS)
+    for qui, n in scores.items():
+        va, badge = joueurs[qui], subs.rang(guild, n)
+        role = guild.get_role(tous[badge]) if badge else None
+        anciens = [r for r in va.roles if r.id in tous.values() and r != role]
+        try:
+            if role and role not in va.roles:
+                await va.add_roles(role, reason=f"{pluriel(n)}")
+                print("Rang donné:", va.name, role.name)
+            if anciens:
+                await va.remove_roles(*anciens, reason="Nouveau rang")
+        except discord.HTTPException as ex:
+            print("Rang pas donné:", va.name, repr(ex))
+            if badge not in averti:
+                averti.add(badge)
+                await arrivee.alerter(guild, f"❌ Je n'arrive pas à changer le rang de {va.mention}. Mets le rôle de PRIME au-dessus des rôles de rang, avec « Gérer les rôles ».")
+
 async def tenir(prime, guild, maintenant=None):
     maintenant = maintenant or datetime.now(subs.PARIS)
     salon = next((s for s in guild.text_channels if SALON in s.name.lower()), None)
@@ -66,6 +88,7 @@ async def tenir(prime, guild, maintenant=None):
     scores = lambda corps: {q: n for q, (n, _) in subs.par_va(corps).items() if q in joueurs}
     periode = subs.saison(maintenant)
     apres, numero = scores(await subs.lire(*(periode[1:] if periode else ()))), periode and periode.numero
+    await attribuer(guild, joueurs, apres)
     if "subs" not in vu:  # démarrage
         debut = maintenant - RATTRAPAGE
         if not periode:
