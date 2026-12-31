@@ -64,6 +64,11 @@ class Prime(discord.Client):
         except Exception as ex:
             print("Permissions des rangs:", repr(ex))
         try:
+            if guild:
+                await affichage.passages.essai(self, guild)
+        except Exception as ex:
+            print("Essai de rang:", repr(ex))
+        try:
             await horaires.sans_video(self)
         except Exception as ex:
             print("Bienvenue sans vidéo:", repr(ex))

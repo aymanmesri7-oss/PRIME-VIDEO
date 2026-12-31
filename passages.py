@@ -110,3 +110,19 @@ async def tenir(prime, guild, maintenant=None):
             vu["subs"] = {**vu["subs"], qui: apres[qui]} if vu["saison"] == numero else avant
             vu["saison"] = numero
     vu.update(saison=numero, subs=apres)
+
+async def essai(prime, guild, pseudo="lej5708", badge="rang_bronze_1"):
+    """Test demandé par Ayman le 31/12 : le vrai message, une seule fois, sans toucher aux rôles."""
+    salon = next((s for s in guild.text_channels if SALON in s.name.lower()), None)
+    va = next((m for m in guild.members if m.name.lower() == pseudo), None)
+    marches = echelle(guild)
+    i = next((i for i, (_, b) in enumerate(marches) if b == badge), None)
+    if not salon or not va or i is None:
+        return print("Essai de rang: introuvable", bool(salon), bool(va), i)
+    if any("Simulation, juste pour tester" in str([c.to_dict() for c in m.components]) for m in [m async for m in salon.history(limit=100)]):
+        return
+    n = marches[i][0]
+    image = await asyncio.to_thread(dessiner, bureau.prenom(va.display_name, va.name), badge, n)
+    b = messages.Brouillon(salon, messages.ROUGE, ("rang.webp", image), texte_rang(va, badge, n, marches[i + 1] if i + 1 < len(marches) else None, True) + "\n-# Simulation, juste pour tester")
+    m = await salon.send(view=b.message(), files=b.fichiers(), allowed_mentions=discord.AllowedMentions(users=[va], everyone=False, roles=False))
+    print("Essai de rang: envoyé", m.jump_url)
