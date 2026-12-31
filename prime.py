@@ -58,6 +58,10 @@ class Prime(discord.Client):
                 await horaires.tout_corriger(bot)
             except Exception as ex:  # ne doit jamais bloquer le démarrage
                 print("Horaires:", repr(ex))
+        try:
+            await horaires.sans_video(self)
+        except Exception as ex:
+            print("Bienvenue sans vidéo:", repr(ex))
         if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
             affichage.boucle.start(self)
 

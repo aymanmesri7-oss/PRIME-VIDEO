@@ -79,7 +79,7 @@ async def test():
     assert not postes and not jr.send.called; await a.souhaiter(w, None); assert "invité par" not in str(postes[0].components[0].to_dict()); w.send.assert_not_called()  # rien en privé sur INSTAGRAM
     await invitation.repondre(clic(), None); assert len(postes) == 1  # « personne » : sa bienvenue suffit, il peut encore se corriger
     await asyncio.gather(invitation.repondre(clic(), ami), invitation.repondre(clic(), ami))  # double clic
-    assert not par.send.called and len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE, a.VIDEO]
+    assert not par.send.called and len(postes) == 1 and jr.send.await_count == 1 and postes[0].noms == [a.IMAGE] and "vidéo" not in str(postes[0].components[0].to_dict())
     txt = str(postes[0].components[0].to_dict()); assert "BIENVENUE <@80>" in txt and "invité par <@81>" in txt and "<@81>" in str(jr.send.call_args.kwargs["view"].to_components())
     # dans son bureau : la question s'efface après la réponse, et l'équipe ne peut pas répondre à sa place
     chez = await g.create_text_channel("🏠・max", overwrites={w: 1}); ic = clic(); ic.channel, ic.message = chez, N(delete=AsyncMock()); ic.user = ami

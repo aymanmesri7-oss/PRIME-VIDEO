@@ -55,3 +55,22 @@ async def tout_corriger(bot):
                     print("Horaires: écrit par", m.author.name, "dans", salon.name, m.jump_url)
         except discord.HTTPException as ex:
             print("Horaires:", salon.name, repr(ex))
+
+async def sans_video(prime_bot):
+    """Les bienvenues déjà postées sur PRIME | INSTAGRAM perdent leur vidéo noire et la ligne qui en parle."""
+    guild = prime_bot.get_guild(arrivee.rangs.SERVEUR_ID)
+    salon = guild and messages.trouver(guild, "bienvenue")
+    if not salon:
+        return
+    async for m in salon.history(limit=200):
+        if m.author.id != prime_bot.user.id or len(m.components) != 1 or "Regarde cette vidéo.**" not in str(cadre := m.components[0].to_dict()):
+            continue
+        try:
+            medias = [i for c in cadre["components"] if c["type"] == 12 for i in c["items"]]
+            b = prime.copie(salon, m, {prime.nom_fichier(i): await prime_bot.http.get_from_cdn(i["media"]["url"]) for i in medias})
+            b.video = None
+            b.texte = re.sub(r"(?m)^.*Regarde cette vidéo\.\*\*\n?", "", b.texte).replace("Ensuite, descends", "Descends")
+            await m.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
+            print("Bienvenue sans vidéo:", m.jump_url)
+        except discord.HTTPException as ex:
+            print("Bienvenue sans vidéo:", m.jump_url, repr(ex))

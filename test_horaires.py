@@ -32,6 +32,11 @@ async def test():
     n = vieux(salon, ":or_calendrier: **3 ENTRETIENS PAR JOUR :**\n🇧🇯 **BÉNIN : 14h • 19h**", "image.png")
     assert await h.corriger(bot, n) and n.noms == ["annonce_or.png"] and "2 ENTRETIENS PAR JOUR" in str(n.components[0].to_dict()) and not await h.corriger(bot, n)
     r = vieux(salon, "# FLEX", "flex.png"); assert not await h.corriger(bot, r) and not r.edit.called
+    # la vidéo noire des bienvenues de PRIME | INSTAGRAM disparaît, une seule fois
+    bv = vieux(salon, "## 🏆 BIENVENUE <@5>\nTu as été invité par <@6>.\n---\n<a:prime_video:1> **Regarde cette vidéo.**\n<a:prime_fleche:2> Ensuite, descends **tout en bas** <#9>", "arrivee.webp", "emplacement.mp4")
+    async def hist(limit): yield bv
+    ch = N(name="『👋』bienvenue", history=hist, guild=salon.guild); g2 = N(text_channels=[ch], channels=[ch]); pb = N(user=N(id=7), get_guild=lambda i: g2, http=bot.http)
+    await h.sans_video(pb); await h.sans_video(pb); bv.edit.assert_awaited_once(); tx = str(bv.components[0].to_dict()); assert bv.noms == ["arrivee.webp"] and "vidéo" not in tx and "Descends **tout en bas** <#9>" in tx and "<@6>" in tx
     # plus aucune ancienne heure dans les modèles
     tous = " ".join(x[2] for x in messages.MODELES.values()) + main.arrivee.TEXTE_RECRUE if hasattr(main, "arrivee") else " ".join(x[2] for x in messages.MODELES.values())
     assert not h.RESTE.search(tous) and "🇧🇯 19h  •  🇲🇬 21h" in tous

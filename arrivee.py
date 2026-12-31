@@ -10,12 +10,10 @@ import rangs
 PAR_CATEGORIE = 20
 CATEGORIE = "◆── 🏠 BUREAUX ──◆"  # créée seulement si aucun bureau n'existe encore
 IMAGE = "arrivee.webp"
-VIDEO = "emplacement.mp4"  # vidéo noire en attendant celle d'Ayman : « descends tout en bas, ton bureau est là »
 TEXTE = """## :prime_trophee: BIENVENUE {va}
 {invite}**On te souhaite la bienvenue chez PRIME INSTAGRAM !**
 ---
-:prime_video: **Regarde cette vidéo.**
-:prime_fleche: Ensuite, descends **tout en bas du serveur** : c'est ton bureau{bureau}
+:prime_fleche: Descends **tout en bas du serveur** : c'est ton bureau{bureau}
 Là-bas, **tout est expliqué**."""
 TEXTE_PRIVE = """## :prime_trophee: BIENVENUE {va}
 **On te souhaite la bienvenue chez PRIME INSTAGRAM !**
@@ -150,7 +148,6 @@ async def message_equipe(va, place, parrain):
     invite = f"Tu as été invité par {parrain.mention}.\n" if parrain else ""
     son_bureau = bureau_de(va.guild, va.id)
     b = messages.Brouillon(place, messages.ROUGE, (IMAGE, image), TEXTE.format(va=va.mention, invite=invite, bureau=f" {son_bureau.mention}" if son_bureau else "."))
-    b.video = (VIDEO, (messages.IMAGES / VIDEO).read_bytes())
     return b
 
 async def message_prive(va, salon, a_un_bureau):
