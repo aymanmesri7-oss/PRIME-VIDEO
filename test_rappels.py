@@ -24,14 +24,14 @@ async def test():
             for m in l: yield m
         return f
     vocal = N(id=2, name="╰┈➤{ 🔊 ENTRETIEN }", mention="<#2>", jump_url="https://discord.com/channels/1/2"); s = N(id=1, name="général", mention="<#1>")
-    rec = N(roles=[attente], fetch_members=liste(*tous), text_channels=[s], channels=[s, vocal], emojis=[], me=N(id=77)); s.guild = rec
+    rec = N(roles=[attente], fetch_members=liste(*tous), text_channels=[s], channels=[s, vocal, N(id=3, name="『📸』instagram", mention="<#3>")], emojis=[], me=N(id=77)); s.guild = rec
     bureau.parleur = N(get_guild=lambda i: rec if i == arrivee.RECRUTEMENT_ID else N(fetch_members=liste(equipe)))
     est = N(user=N(id=77), get_guild=lambda i: rec, get_user=lambda i: next(m for m in tous if m.id == i))
     async def a(j, h=12): H[0] = T(j, h); await r.envoyer(est, H[0])
     await a(30, 12); assert not koffi.boite  # le jour de l'arrivée : c'est la bienvenue de PRIME
     await a(31, 11); await a(31, 14); assert not koffi.boite  # hors de l'heure
     await a(31); await a(31); r.refuses.clear(); await a(31); assert len(koffi.boite) == 1  # une seule fois, même après un redémarrage
-    t = str(koffi.boite[0].components[0].to_component_dict()); assert "🔔 KOFFI, TON ENTRETIEN T'ATTEND" in t and "14h • 19h" in t and "16h • 21h" in t and "REJOINDRE LE VOCAL" in t and "channels/1/2" in t and "rappel_stop" in t
+    t = str(koffi.boite[0].components[0].to_component_dict()); assert "🔔 KOFFI, TON ENTRETIEN T'ATTEND" in t and "14h • 19h" in t and "16h • 21h" in t and "REJOINDRE LE VOCAL" in t and "channels/1/2" in t and "rappel_stop" in t and "Clique ici :** <#3>" in t
     for j in range(32, 40): await a(j)
     assert len(koffi.boite) == 5 and "DERNIER RAPPEL" in str(koffi.boite[4].components[0].to_component_dict())  # 5 jours maximum
     assert not any(m.boite for m in tous[1:])

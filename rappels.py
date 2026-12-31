@@ -32,7 +32,7 @@ class Arreter(ui.Button):
 def message(va, jour, guild):
     titre, phrase, fin = JOURS[jour - 1]
     prenom = bureau.prenom(va.display_name, va.name)
-    b = messages.Brouillon(guild.text_channels[0], messages.OR, None, f"# 🔔 {prenom}, {titre}\n**{phrase}**\n{HEURES}\n**{fin}**")
+    b = messages.Brouillon(guild.text_channels[0], messages.OR, None, f"# 🔔 {prenom}, {titre}\n**{phrase}**\n{HEURES}\n**{fin}**\n👉 **Clique ici :** #instagram")
     b.bouton, b.lien = "REJOINDRE LE VOCAL", "#entretien"
     vue = b.message()
     next(c for c in vue.children[0].children if isinstance(c, ui.ActionRow)).add_item(Arreter())
