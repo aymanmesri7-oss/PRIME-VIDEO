@@ -7,7 +7,7 @@ import arrivee
 import messages
 import prime
 
-CHANGEMENTS = [(r"10h • 15h • 20h", "14h • 19h"), (r"12h • 17h • 22h", "16h • 21h"), (r"y'en a 3 par jour", "y'en a 2 par jour"), (r"il y en a 3\b", "il y en a 2")]
+CHANGEMENTS = [(r"10h • 15h • 20h", "14h • 19h"), (r"12h • 17h • 22h", "16h • 21h"), (r"y'en a 3 par jour", "y'en a 2 par jour"), (r"il y en a 3\b", "il y en a 2"), (r"\b3 (ENTRETIENS|entretiens|fois) (PAR JOUR|par jour)", r"2 \1 \2")]
 VIDEOS = {v: "bienvenue_v4.mp4" for v in ("bienvenue.mp4", "bienvenue_14h.mp4", "bienvenue_v3.mp4")}
 RESTE = re.compile(r"\b(10|15|20) ?h\b.*\b(15|20) ?h\b", re.S)  # une heure d'avant, écrite autrement
 
@@ -35,6 +35,9 @@ async def corriger(bot, m):
         fichiers[nom] = local.read_bytes() if local.exists() else await bot.http.get_from_cdn(i["media"]["url"])
     b = prime.copie(m.channel, m, fichiers)
     b.texte = neuf(b.texte)
+    if b.image and "ENTRETIENS PAR JOUR" in b.texte:  # son ancienne bannière disait « 3 fois par jour »
+        print("Horaires: bannière remplacée", b.image[0])
+        b.image = ("annonce_or.png", (messages.IMAGES / "annonce_or.png").read_bytes())
     if b.video:
         b.video = (VIDEOS.get(b.video[0], b.video[0]), b.video[1])
     await m.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
