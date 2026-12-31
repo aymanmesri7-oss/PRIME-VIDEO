@@ -10,6 +10,7 @@ import prime
 import radio
 import subs
 import rangs
+import rappels
 import vocal
 
 STOCK_ID = int(os.environ.get("STOCK_CHANNEL_ID", "1573994663713706179"))  # salon privé où tu déposes les vidéos
@@ -129,7 +130,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(liens.BoutonSupprimer()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()).add_item(invitation.Personne()).add_item(invitation.ChoixParrain()))  # les boutons marchent encore après un redémarrage
+        self.add_view(discord.ui.View(timeout=None).add_item(liens.BoutonLien()).add_item(liens.BoutonSupprimer()).add_item(BoutonVideo()).add_item(prime.BoutonInviter()).add_item(invitation.Personne()).add_item(invitation.ChoixParrain()).add_item(rappels.Arreter()))  # les boutons marchent encore après un redémarrage
         await self.tree.sync()
         await messages.charger_emojis(self)
         self.vocal = vocal.boucle(self)
@@ -142,6 +143,8 @@ class Bot(discord.Client):
             await invitation.demenager(self)
         except discord.HTTPException as ex:
             print("Invitation:", repr(ex))
+        if not rappels.boucle.is_running():
+            rappels.boucle.start(self)
 
     async def on_voice_state_update(self, _membre, avant, apres):
         await vocal.mouvement(self, avant, apres)
