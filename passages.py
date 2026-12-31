@@ -111,20 +111,15 @@ async def tenir(prime, guild, maintenant=None):
             vu["saison"] = numero
     vu.update(saison=numero, subs=apres)
 
-async def essai(prime, guild, pseudo="lej5708", badge="rang_bronze_1"):
+async def essai(prime, guild, pseudo="aymanms", badge="rang_bronze_1"):
     """Test demandé par Ayman le 31/12 : le vrai message, une seule fois, sans toucher aux rôles."""
     salon = next((s for s in guild.text_channels if SALON in s.name.lower()), None)
-    tous = [m for g in (guild, *(g for g in prime.guilds if g != guild)) for m in g.members if not m.bot]
-    va = next((m for m in tous if m.name.lower() == pseudo), None) or next((m for m in tous if "minata" in m.display_name.lower()), None)
-    if va and va.guild != guild:
-        print("Essai de rang:", va.name, "n'est que sur", va.guild.name)
-    if not va:
-        print("Essai de rang: membres vus", [(g.name, [m.name for m in g.members if not m.bot]) for g in prime.guilds])
+    va = next((m for m in guild.members if m.name.lower() == pseudo), None)
     marches = echelle(guild)
     i = next((i for i, (_, b) in enumerate(marches) if b == badge), None)
     if not salon or not va or i is None:
         return print("Essai de rang: introuvable", bool(salon), bool(va), i)
-    if any("Simulation, juste pour tester" in str([c.to_dict() for c in m.components]) for m in [m async for m in salon.history(limit=100)]):
+    if any("Simulation, juste pour tester" in (t := str([c.to_dict() for c in m.components])) and va.mention in t for m in [m async for m in salon.history(limit=100)]):
         return
     n = marches[i][0]
     image = await asyncio.to_thread(dessiner, bureau.prenom(va.display_name, va.name), badge, n)
