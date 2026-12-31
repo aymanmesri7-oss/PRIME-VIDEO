@@ -1,4 +1,4 @@
-"""Estelle rappelle en privé l'entretien à ceux qui sont encore « en attente » sur PRIME | RECRUTEMENT : une fois par jour, du lendemain de l'arrivée au 5e jour.
+"""Estelle rappelle en privé l'entretien à ceux qui sont encore « en attente » sur PRIME | RECRUTEMENT : une fois par jour, dès le lendemain de l'arrivée, tant qu'ils y sont.
 Rien n'est gardé en mémoire : la date d'arrivée donne le jour, et ses anciens messages privés disent ce qui est déjà parti."""
 import asyncio
 from datetime import datetime
@@ -18,7 +18,7 @@ JOURS = [("TON ENTRETIEN T'ATTEND", "Tu as rejoint PRIME, mais tu n'es pas encor
          ("IL TE RESTE UNE ÉTAPE", "Tu veux gagner de l'argent avec nous ? Passe ton entretien.", "C'est en vocal, et on te forme."),
          ("C'EST AUJOURD'HUI", "Il n'y a que 2 entretiens par jour, choisis ton heure.", "C'est en vocal, et tu poses tes questions."),
          ("ON T'ATTEND", "Tu n'as jamais fait ça ? Pas grave, viens quand même.", "C'est en vocal, et c'est simple."),
-         ("DERNIER RAPPEL", "Tu veux toujours rejoindre PRIME ? Viens aujourd'hui.", "C'est en vocal, et on t'explique tout.")]
+         ("NE RATE PAS TA CHANCE", "Tu veux toujours rejoindre PRIME ? Viens aujourd'hui.", "C'est en vocal, et on t'explique tout.")]
 STOP = "je ne t'enverrai plus de rappel"
 refuses = set()  # messages privés fermés : on ne réessaie pas à chaque minute
 
@@ -30,7 +30,7 @@ class Arreter(ui.Button):
         await it.response.edit_message(view=ui.LayoutView(timeout=None).add_item(ui.TextDisplay(f"✅ **C'est noté, {STOP}.**\nTu peux toujours passer ton entretien quand tu veux.\n{HEURES}")))
 
 def message(va, jour, guild):
-    titre, phrase, fin = JOURS[jour - 1]
+    titre, phrase, fin = JOURS[(jour - 1) % len(JOURS)]
     prenom = bureau.prenom(va.display_name, va.name)
     b = messages.Brouillon(guild.text_channels[0], messages.OR, None, f"# 🔔 {prenom}, {titre}\n**{phrase}**\n{HEURES}\n**{fin}**\n👉 **Clique ici :** #instagram")
     b.bouton, b.lien = "REJOINDRE LE VOCAL", "#entretien"
@@ -48,7 +48,7 @@ async def envoyer(estelle, maintenant=None):
     equipe = {m.id async for m in insta.fetch_members(limit=None)} if insta else set()
     for va in [m async for m in guild.fetch_members(limit=None)]:
         jour = (maintenant.date() - va.joined_at.astimezone(BENIN).date()).days if va.joined_at else 0
-        if va.bot or va.guild_permissions.administrator or va.id in equipe or not 1 <= jour <= len(JOURS) or (va.id, maintenant.date()) in refuses or role.id not in [r.id for r in va.roles]:
+        if va.bot or va.guild_permissions.administrator or va.id in equipe or jour < 1 or (va.id, maintenant.date()) in refuses or role.id not in [r.id for r in va.roles]:
             continue
         try:
             prive = await (estelle.get_user(va.id) or await estelle.fetch_user(va.id)).create_dm()

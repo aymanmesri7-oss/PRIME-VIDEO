@@ -1,4 +1,4 @@
-"""python test_rappels.py : un rappel par jour, du lendemain au 5e jour, seulement à ceux qui attendent. Rien n'est envoyé à Discord."""
+"""python test_rappels.py : un rappel par jour, dès le lendemain, seulement à ceux qui attendent. Rien n'est envoyé à Discord."""
 import asyncio, datetime as dt
 from types import SimpleNamespace as N
 from unittest.mock import AsyncMock
@@ -17,7 +17,7 @@ bureau.resume = lambda m: str([c.to_component_dict() for c in m.components])
 H = [None]
 
 async def test():
-    koffi, admin, bot, pris, equipe, vieux = membre(1, "Koffi", T(30, 21)), membre(2, "Boss", T(30), admin=True), membre(3, "Bot", T(30), bot=True), membre(4, "Pris", T(30), roles=()), membre(5, "Equipe", T(30)), membre(6, "Vieux", T(20))
+    koffi, admin, bot, pris, equipe, vieux = membre(1, "Koffi", T(30, 21)), membre(2, "Boss", T(30), admin=True), membre(3, "Bot", T(30), bot=True), membre(4, "Pris", T(30), roles=()), membre(5, "Equipe", T(30)), membre(6, "Vieux", T(20), roles=())
     tous = [koffi, admin, bot, pris, equipe, vieux]
     def liste(*l):
         async def f(limit):
@@ -33,8 +33,9 @@ async def test():
     await a(31); await a(31); r.refuses.clear(); await a(31); assert len(koffi.boite) == 1  # une seule fois, même après un redémarrage
     t = str(koffi.boite[0].components[0].to_component_dict()); assert "🔔 KOFFI, TON ENTRETIEN T'ATTEND" in t and "14h • 19h" in t and "16h • 21h" in t and "REJOINDRE LE VOCAL" in t and "channels/1/2" in t and "rappel_stop" in t and "Clique ici :** <#3>" in t
     for j in range(32, 40): await a(j)
-    assert len(koffi.boite) == 5 and "DERNIER RAPPEL" in str(koffi.boite[4].components[0].to_component_dict())  # 5 jours maximum
+    assert len(koffi.boite) == 9 and "NE RATE PAS TA CHANCE" in str(koffi.boite[4].components[0].to_component_dict()) and "TON ENTRETIEN T'ATTEND" in str(koffi.boite[5].components[0].to_component_dict())  # tous les jours, les 5 textes tournent
     assert not any(m.boite for m in tous[1:])
+    rec.fetch_members = liste(); await a(41); assert len(koffi.boite) == 9  # parti de Recrutement : plus rien
     # « Ne plus me rappeler »
     lea = membre(7, "Léa", T(30)); tous.append(lea); rec.fetch_members = liste(lea); await a(31); assert len(lea.boite) == 1
     it = N(response=N(edit_message=AsyncMock())); await r.Arreter().callback(it); lea.boite[0].components = it.response.edit_message.call_args.kwargs["view"].children
