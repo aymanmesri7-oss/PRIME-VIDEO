@@ -82,3 +82,22 @@ async def commande(it):
         print("Rangs:", repr(ex))
         reponse = "❌ Discord a refusé le message. Réessaie dans une minute."
     await it.followup.send(reponse, ephemeral=True)
+
+async def comme_va(guild, va):
+    """Les 16 rôles de rang ont les mêmes permissions que le rôle VA, sur le serveur et dans chaque salon."""
+    if not va or va.permissions.administrator:
+        return print("Permissions des rangs: rôle VA introuvable ou admin, rien changé")
+    roles = [r for _, i in RANGS if (r := guild.get_role(i))]
+    changes = 0
+    for role in roles:
+        if role.permissions != va.permissions:
+            await role.edit(permissions=va.permissions, reason="Mêmes permissions que VA, demandé par Ayman")
+            changes += 1
+    for salon in guild.channels:
+        if va in salon.overwrites:
+            for role in roles:
+                if salon.overwrites_for(role) != salon.overwrites_for(va):
+                    await salon.set_permissions(role, overwrite=salon.overwrites_for(va), reason="Mêmes permissions que VA")
+                    changes += 1
+    voit = lambda r: sum(s.permissions_for(r).view_channel for s in guild.channels)
+    print(f"Permissions des rangs: {len(roles)} rôles, {changes} changement(s), VA voit {voit(va)} salons, les rangs {sorted({voit(r) for r in roles})}, VA = {[n for n, v in va.permissions if v]}")

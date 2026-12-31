@@ -61,5 +61,19 @@ async def test():
         await r.commande(it)
         it.response.defer.assert_not_called()
 
+    # les rangs copient VA, une seule fois ; un rôle VA admin n'est jamais copié
+    class Role(N):
+        __hash__ = object.__hash__
+    def role(i, p):
+        x = Role(id=i, permissions=p)
+        async def edit(permissions, reason): x.permissions = permissions
+        x.edit = AsyncMock(side_effect=edit); return x
+    va, rg = role(1, discord.Permissions(send_messages=True, view_channel=True)), {i: role(i, discord.Permissions.none()) for _, i in r.RANGS}
+    ow = {va: discord.PermissionOverwrite(view_channel=True)}; salon = N(overwrites=ow, overwrites_for=lambda x: ow.get(x, discord.PermissionOverwrite()), permissions_for=lambda x: x.permissions)
+    async def poser(x, overwrite, reason): ow[x] = overwrite
+    salon.set_permissions = AsyncMock(side_effect=poser); g = N(get_role=rg.get, channels=[salon])
+    await r.comme_va(g, va); await r.comme_va(g, va); assert all(x.permissions == va.permissions and ow[x] == ow[va] and x.edit.await_count == 1 for x in rg.values()) and salon.set_permissions.await_count == len(rg)
+    await r.comme_va(g, role(2, discord.Permissions(administrator=True))); assert all(x.edit.await_count == 1 for x in rg.values())
+
 if __name__ == "__main__":
     asyncio.run(test()); print("test ok")

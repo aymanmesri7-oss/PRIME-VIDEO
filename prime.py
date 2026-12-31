@@ -59,6 +59,11 @@ class Prime(discord.Client):
             except Exception as ex:  # ne doit jamais bloquer le démarrage
                 print("Horaires:", repr(ex))
         try:
+            if guild:
+                await rangs.comme_va(guild, arrivee.role_va(guild))
+        except Exception as ex:
+            print("Permissions des rangs:", repr(ex))
+        try:
             await horaires.sans_video(self)
         except Exception as ex:
             print("Bienvenue sans vidéo:", repr(ex))
