@@ -1,4 +1,4 @@
-"""« Qui t'a invité » sur PRIME | INSTAGRAM, dans son bureau : le nouveau choisit son parrain, Estelle note le parrainage, PRIME l'ajoute à sa bienvenue."""
+"""« Qui t'a invité » sur PRIME | INSTAGRAM : le nouveau choisit son parrain, Estelle note le parrainage, PRIME l'ajoute à sa bienvenue."""
 import asyncio
 import discord
 import arrivee
@@ -8,30 +8,23 @@ QUESTION = "qui-t-a-invité"
 JOURNAL = "discussion"
 verrou = asyncio.Lock()  # double clic : une seule réponse compte
 
-async def demander(guild, va, son_bureau):
-    """Estelle pose la question dans le bureau du nouveau : lui seul la voit (avec l'équipe). Elle s'efface quand il a répondu."""
-    import prime  # prime.py importe déjà ce fichier
-    if guild and son_bureau:
-        await prime.poster(guild.get_channel(son_bureau.id) or await guild.fetch_channel(son_bureau.id), "Qui t'a invité")
-
-async def demenager(estelle):
-    """Les anciens appels « 👆 @untel dis-nous qui t'a invité », visibles par tout le monde, passent dans le bureau de chacun."""
+async def menage(estelle):
+    """Demandé par Ayman le 31/12 : plus de question dans les bureaux, et le salon « parrainage » disparaît. Sans effet une fois fait."""
     guild = estelle.get_guild(arrivee.rangs.SERVEUR_ID)
-    salon = guild and messages.trouver(guild, QUESTION)
-    if not salon:
-        return
-    for m in [m async for m in salon.history(limit=200) if m.author.id == estelle.user.id and not m.components and "dis-nous" in m.content]:
-        for va in m.mentions:
-            await demander(guild, va, arrivee.bureau_de(guild, va.id))
-        await m.delete()
-        print("Question déplacée dans le bureau de", [va.name for va in m.mentions])
+    for salon in guild.text_channels if guild else []:
+        if salon.name.startswith("🏠"):
+            async for m in salon.history(limit=100):
+                if m.author.id == estelle.user.id and "prime_parrain" in arrivee.bureau.resume(m):
+                    await m.delete()
+                    print("Question retirée de", salon.name)
+    vieux = guild and guild.get_channel(1586378099145187471)
+    if vieux and "parrainage" in vieux.name:
+        await vieux.delete(reason="Demandé par Ayman")
+        print("Salon supprimé:", vieux.name)
 
 async def repondre(it, parrain):
     """parrain : le membre choisi, ou None s'il est venu tout seul."""
     va = it.user
-    chez_lui = it.channel.name.startswith("🏠")
-    if chez_lui and arrivee.bureau_de(it.guild, va.id) != it.channel:  # l'équipe voit aussi ce bureau
-        return await it.response.send_message("❌ C'est au VA de ce bureau de répondre.", ephemeral=True)
     if parrain and (parrain.bot or parrain.id == va.id):
         return await it.response.send_message("❌ Choisis la personne qui t'a invité, pas toi ni un bot.", ephemeral=True)
     await it.response.defer(ephemeral=True, thinking=True)
@@ -39,8 +32,6 @@ async def repondre(it, parrain):
         try:
             ancien = await arrivee.sa_bienvenue(va)
             if ancien and "invité par <@" in arrivee.bureau.resume(ancien):  # un seul parrain par personne
-                if chez_lui:
-                    await it.message.delete()
                 return await it.followup.send("✅ C'est déjà noté. Une erreur ? Écris-le dans ton bureau.", ephemeral=True)
             if parrain or not ancien:
                 await arrivee.souhaiter(va, parrain, ancien)
@@ -52,11 +43,6 @@ async def repondre(it, parrain):
             await noter(it.guild, va, parrain)
         except discord.HTTPException as ex:
             await arrivee.alerter(it.guild, f"❌ Parrainage pas noté : {parrain.mention} a invité {va.mention} ({ex}).")
-    try:
-        if chez_lui:
-            await it.message.delete()
-    except discord.HTTPException as ex:
-        print("Invitation:", repr(ex))
     await it.followup.send("✅ Merci, c'est noté !", ephemeral=True)
 
 async def noter(guild, va, parrain):

@@ -19,7 +19,8 @@ TEXTE_PRIVE = """## :prime_trophee: BIENVENUE {va}
 **On te souhaite la bienvenue chez PRIME INSTAGRAM !**
 ---
 :prime_fleche: Ton **bureau** est prêt, **tout en bas du serveur**.
-Là-bas, **tout est expliqué**. Et dis-nous **qui t'a invité** !"""
+Là-bas, **tout est expliqué**.
+:prime_micro: Dis-nous **qui t'a invité** ici : #qui-t-a-invité"""
 REGLAGE = "\n⚠️ PRIME ne voit pas les nouveaux arriver. Sur discord.com/developers : ouvre PRIME, puis Bot, active « Server Members Intent », et relance le service sur Railway."
 RECRUTEMENT_ID = 1578470902432010392  # PRIME | RECRUTEMENT : pas de bureau, juste la bienvenue
 TEXTE_RECRUE = """## :or_diamant: BIENVENUE {va}
@@ -128,10 +129,6 @@ async def accueillir(va, annoncer=True):
             await souhaiter(va, None)
         except discord.HTTPException as ex:
             await alerter(guild, f"❌ Bienvenue de {va.mention} pas envoyée ({ex}). PRIME doit pouvoir écrire dans « bienvenue ».")
-        try:
-            await invitation.demander(vu, va, salon)
-        except discord.HTTPException as ex:
-            await alerter(guild, f"❌ La question « qui t'a invité » n'est pas partie dans le bureau de {va.mention} ({ex}).")
         prive = await en_prive(va, await message_prive(va, salon or guild.text_channels[0], bool(salon)))
         print(f"Arrivée sur Instagram: {va.name} | bureau {bool(salon)} | privé {prive}")
     return nouveau

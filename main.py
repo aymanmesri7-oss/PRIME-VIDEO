@@ -140,7 +140,7 @@ class Bot(discord.Client):
         await tenir_liens(self)
         await prime.tenir(self)
         try:
-            await invitation.demenager(self)
+            await invitation.menage(self)
         except discord.HTTPException as ex:
             print("Invitation:", repr(ex))
         if not rappels.boucle.is_running():
