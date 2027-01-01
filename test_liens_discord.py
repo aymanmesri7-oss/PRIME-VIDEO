@@ -7,7 +7,7 @@ import discord, liens_discord as l
 P = discord.Permissions
 refus = discord.HTTPException(N(status=403, reason=""), "x")
 mort = discord.NotFound(N(status=404, reason=""), "x")
-role = lambda nom, **p: N(name=nom, permissions=P(**p), managed=False, edit=AsyncMock())
+role = lambda nom, **p: N(name=nom, permissions=P(**p), managed=False, is_premium_subscriber=lambda: False, edit=AsyncMock())
 
 def monde():
     photo = N(replace=lambda **_: N(read=AsyncMock(side_effect=refus)))
@@ -48,7 +48,8 @@ async def test():
     va, boss, tous = role("VA", mention_everyone=True, send_messages=True), role("BOSS", mention_everyone=True), role("@everyone")
     R = MagicMock(spec=discord.Role); R.permissions = va.permissions; R.managed = False; R.name = "VA"
     s = N(name="flex", overwrites={R: discord.PermissionOverwrite(mention_everyone=True, send_messages=True)}, set_permissions=AsyncMock())
-    await l.sans_everyone(N(name="x", roles=[tous, va, boss], channels=[s], me=N(guild_permissions=P.all(), top_role=N(position=9))))
-    d = va.edit.call_args.kwargs["permissions"]; assert not d.mention_everyone and d.send_messages and not boss.edit.called and not tous.edit.called
+    boost, robot = role("Server Booster", mention_everyone=True), role("PRIME GMAIL", mention_everyone=True); boost.managed = robot.managed = True; boost.is_premium_subscriber = lambda: True
+    await l.sans_everyone(N(name="x", roles=[tous, va, boss, boost, robot], channels=[s], me=N(guild_permissions=P.all(), top_role=N(position=9))))
+    d = va.edit.call_args.kwargs["permissions"]; assert not d.mention_everyone and d.send_messages and boost.edit.called and not robot.edit.called and not boss.edit.called and not tous.edit.called
     o = s.set_permissions.call_args.kwargs["overwrite"]; assert o.mention_everyone is None and o.send_messages
 asyncio.run(test()); print("test ok")

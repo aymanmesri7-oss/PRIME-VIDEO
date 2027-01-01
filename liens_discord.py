@@ -123,7 +123,7 @@ async def verifier(estelle, m):
 
 async def sans_everyone(guild):
     """Seuls les boss peuvent faire @everyone : le droit est retiré à tous les autres rôles et dans tous les salons."""
-    boss = lambda r: r.permissions.administrator or r.managed or chef(r.name)
+    boss = lambda r: r.permissions.administrator or (r.managed and not r.is_premium_subscriber()) or chef(r.name)  # « Server Booster » est un rôle de membre
     moi = guild.me.guild_permissions
     print("Droits de PRIME:", guild.name, "| bannir", moi.ban_members, "| rôles", moi.manage_roles, "| messages", moi.manage_messages, "| mon rôle", guild.me.top_role.position, "sur", len(guild.roles) - 1)
     for r in guild.roles:

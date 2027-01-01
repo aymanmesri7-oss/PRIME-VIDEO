@@ -78,7 +78,8 @@ class Prime(discord.Client):
                     await liens_discord.sans_everyone(g)
             except Exception as ex:
                 print("@everyone:", repr(ex))
-        print("Nos serveurs:", [(b.user.name, [g.name for g in b.guilds]) for b in (self.estelle, self)])
+        for g in self.estelle.guilds:  # elle surveille les liens : elle doit tout lire
+            print("Estelle ne lit pas:", g.name, [s.name for s in [*g.text_channels, *g.voice_channels] if not s.permissions_for(g.me).read_messages])
         if not protection.boucle.is_running():
             protection.boucle.start(self)
         if not self.oublies.is_running():
