@@ -11,6 +11,7 @@ import liens
 import horaires
 import messages
 import rangs
+import liens_discord
 import protection
 import subs
 
@@ -71,6 +72,13 @@ class Prime(discord.Client):
         if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
             affichage.boucle.start(self)
 
+        for sid in liens_discord.SERVEURS:
+            try:
+                if g := self.get_guild(sid):
+                    await liens_discord.sans_everyone(g)
+            except Exception as ex:
+                print("@everyone:", repr(ex))
+        print("Nos serveurs:", [(b.user.name, [g.name for g in b.guilds]) for b in (self.estelle, self)])
         if not protection.boucle.is_running():
             protection.boucle.start(self)
         if not self.oublies.is_running():

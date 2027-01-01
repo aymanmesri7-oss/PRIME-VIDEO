@@ -5,6 +5,7 @@ import arrivee
 import bureau
 import invitation
 import liens
+import liens_discord
 import messages
 import prime
 import radio
@@ -149,7 +150,11 @@ class Bot(discord.Client):
     async def on_voice_state_update(self, _membre, avant, apres):
         await vocal.mouvement(self, avant, apres)
 
+    async def on_raw_message_edit(self, modif):  # un lien ajouté après coup compte aussi
+        await liens_discord.verifier(self, modif.message)
+
     async def on_message(self, m):  # secours : le message « X vient d'arriver » de Discord, si PRIME n'a pas le droit de voir les arrivées
+        await liens_discord.verifier(self, m)
         if m.type is discord.MessageType.new_member and bureau.parleur and not bureau.parleur.intents.members and (g := bureau.parleur.get_guild(m.guild.id)):
             va = await g.fetch_member(m.author.id)
             await (arrivee.recrue if g.id == arrivee.RECRUTEMENT_ID else arrivee.accueillir)(va)
