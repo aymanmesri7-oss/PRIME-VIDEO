@@ -44,6 +44,7 @@ async def test():
     b, s, mp = await jouer("koffi", "discord.gg/autre", 5); assert (b, s, len(mp)) == (1, 5, 1)  # spam : un seul ban, un seul message
     b, s, mp = await jouer("koffi", "discord.gg/autre", ko=True); assert "BAN IMPOSSIBLE" in mp[0]
     assert l.copie("A" * 50, "b", None, "x", "q", "https://" + "z" * 900 + "\n" * 40)
+    assert l.lisible("『💬』discussions") == "discussions" and l.lisible("𝓐𝔂𝓶𝓪𝓷 🔥 été\nok") == "Ayman  été\nok"
     # @everyone
     va, boss, tous = role("VA", mention_everyone=True, send_messages=True), role("BOSS", mention_everyone=True), role("@everyone")
     R = MagicMock(spec=discord.Role); R.permissions = va.permissions; R.managed = False; R.name = "VA"

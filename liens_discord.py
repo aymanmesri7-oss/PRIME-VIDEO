@@ -60,8 +60,14 @@ def lignes(texte, p, largeur, maxi=18):
         sorties.append(ligne)
     return sorties[:maxi] + ["…"] * (len(sorties) > maxi)
 
+def lisible(t):
+    """Sans les emojis et décorations que la police ne sait pas dessiner (des carrés à la place)."""
+    t = unicodedata.normalize("NFKC", t)
+    return "".join(c for c in t if c == "\n" or ord(c) < 0x2000 or c in "’‘“”…–—•€").strip()
+
 def copie(nom, pseudo, photo, salon, quand, texte):
     """Le message, redessiné comme sur Discord (un bot ne peut pas faire de vraie capture d'écran)."""
+    nom, salon, texte = lisible(nom) or pseudo, lisible(salon), lisible(texte)
     p, gras, petit = police("Inter-Bold", 34), police("Inter-ExtraBold", 38), police("Inter-Bold", 26)
     suite = lignes(texte, p, 860)
     im = Image.new("RGB", (1080, 210 + 50 * len(suite)), "#1a1a1e")
