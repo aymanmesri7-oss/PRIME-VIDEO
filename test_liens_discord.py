@@ -53,4 +53,5 @@ async def test():
     await l.sans_everyone(N(name="x", roles=[tous, va, boss, boost, robot], channels=[s], me=N(guild_permissions=P.all(), top_role=N(position=9))))
     d = va.edit.call_args.kwargs["permissions"]; assert not d.mention_everyone and d.send_messages and boost.edit.called and not robot.edit.called and not boss.edit.called and not tous.edit.called
     o = s.set_permissions.call_args.kwargs["overwrite"]; assert o.mention_everyone is None and o.send_messages
-asyncio.run(test()); print("test ok")
+if __name__ == "__main__":
+    asyncio.run(test()); print("test ok")

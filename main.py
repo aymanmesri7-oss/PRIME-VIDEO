@@ -11,6 +11,7 @@ import prime
 import radio
 import subs
 import rangs
+import spam
 import rappels
 import vocal
 
@@ -155,6 +156,7 @@ class Bot(discord.Client):
 
     async def on_message(self, m):  # secours : le message « X vient d'arriver » de Discord, si PRIME n'a pas le droit de voir les arrivées
         await liens_discord.verifier(self, m)
+        await spam.verifier(m)
         if m.type is discord.MessageType.new_member and bureau.parleur and not bureau.parleur.intents.members and (g := bureau.parleur.get_guild(m.guild.id)):
             va = await g.fetch_member(m.author.id)
             await (arrivee.recrue if g.id == arrivee.RECRUTEMENT_ID else arrivee.accueillir)(va)
