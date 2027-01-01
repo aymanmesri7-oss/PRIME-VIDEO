@@ -11,6 +11,7 @@ import liens
 import horaires
 import messages
 import rangs
+import protection
 import subs
 
 # salon -> modèle de messages.py. « les-rangs » est dans rangs.py.
@@ -70,6 +71,8 @@ class Prime(discord.Client):
         if not affichage.boucle.is_running():  # Discord peut rappeler on_ready après une coupure
             affichage.boucle.start(self)
 
+        if not protection.boucle.is_running():
+            protection.boucle.start(self)
         if not self.oublies.is_running():
             self.oublies.start()
 
