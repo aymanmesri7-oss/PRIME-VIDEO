@@ -26,9 +26,10 @@ async def test():
     assert await h.corriger(bot, a); t = str(prime.contenu([a.components[0].to_dict()]))
     assert "🇧🇯 14h • 19h" in t and "🇲🇬 16h • 21h" in t and "15h" not in t and "perso" in t and "REJOINDRE" in t and not await h.corriger(bot, a)
     w = vieux(salon, "BIENVENUE <@5>\n🇧🇯 **10h • 15h • 20h**", "bienvenue.webp", "bienvenue.mp4")
-    assert await h.corriger(bot, w) and w.noms == ["bienvenue.webp", "bienvenue_v4.mp4"] and "**14h • 19h**" in str(w.components[0].to_dict()) and "<@5>" in str(w.components[0].to_dict())
+    assert await h.corriger(bot, w) and w.noms == ["bienvenue.webp", "recrutement.mp4"] and "**14h • 19h**" in str(w.components[0].to_dict()) and "<@5>" in str(w.components[0].to_dict())
     assert not await h.corriger(bot, w)
     v = vieux(salon, "Bienvenue", "bienvenue.png", "bienvenue.mp4"); assert await h.corriger(bot, v)  # la vidéo seule suffit
+    v = vieux(salon, messages.MODELES["Bienvenue chez PRIME"][2], "bienvenue.png", "bienvenue_v4.mp4"); assert await h.corriger(bot, v) and v.noms == ["bienvenue.png", "motivation.mp4"] and not await h.corriger(bot, v)
     n = vieux(salon, ":or_calendrier: **3 ENTRETIENS PAR JOUR :**\n🇧🇯 **BÉNIN : 14h • 19h**", "image.png")
     assert await h.corriger(bot, n) and n.noms == ["annonce_or.png"] and "2 ENTRETIENS PAR JOUR" in str(n.components[0].to_dict()) and not await h.corriger(bot, n)
     r = vieux(salon, "# FLEX", "flex.png"); assert not await h.corriger(bot, r) and not r.edit.called

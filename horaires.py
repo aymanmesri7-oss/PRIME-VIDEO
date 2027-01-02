@@ -8,8 +8,12 @@ import messages
 import prime
 
 CHANGEMENTS = [(r"10h • 15h • 20h", "14h • 19h"), (r"12h • 17h • 22h", "16h • 21h"), (r"y'en a 3 par jour", "y'en a 2 par jour"), (r"il y en a 3\b", "il y en a 2"), (r"\b3 (ENTRETIENS|entretiens|fois) (PAR JOUR|par jour)", r"2 \1 \2")]
-VIDEOS = {v: "bienvenue_v4.mp4" for v in ("bienvenue.mp4", "bienvenue_14h.mp4", "bienvenue_v3.mp4")}
+VIDEOS = {"bienvenue.mp4", "bienvenue_14h.mp4", "bienvenue_v3.mp4", "bienvenue_v4.mp4"}  # anciennes vidéos
 RESTE = re.compile(r"\b(10|15|20) ?h\b.*\b(15|20) ?h\b", re.S)  # une heure d'avant, écrite autrement
+
+def video(nom, texte):
+    """La vidéo d'aujourd'hui : motivation dans le salon PRIME, recrutement partout ailleurs."""
+    return nom if nom not in VIDEOS else "motivation.mp4" if prime.PRESENTATION[1] in texte else "recrutement.mp4"
 
 def neuf(texte):
     for avant, apres in CHANGEMENTS:
@@ -31,7 +35,7 @@ async def corriger(bot, m):
     fichiers = {}
     for i in medias:
         nom = prime.nom_fichier(i)
-        local = messages.IMAGES / VIDEOS.get(nom, nom)
+        local = messages.IMAGES / video(nom, str(blocs))
         fichiers[nom] = local.read_bytes() if local.exists() else await bot.http.get_from_cdn(i["media"]["url"])
     b = prime.copie(m.channel, m, fichiers)
     b.texte = neuf(b.texte)
@@ -39,7 +43,7 @@ async def corriger(bot, m):
         print("Horaires: bannière remplacée", b.image[0])
         b.image = ("annonce_or.png", (messages.IMAGES / "annonce_or.png").read_bytes())
     if b.video:
-        b.video = (VIDEOS.get(b.video[0], b.video[0]), b.video[1])
+        b.video = (video(b.video[0], str(blocs)), b.video[1])
     await m.edit(view=b.message(), attachments=b.fichiers(), allowed_mentions=discord.AllowedMentions.none())
     return True
 
