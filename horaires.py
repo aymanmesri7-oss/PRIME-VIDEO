@@ -8,12 +8,12 @@ import messages
 import prime
 
 CHANGEMENTS = [(r"10h • 15h • 20h", "14h • 19h"), (r"12h • 17h • 22h", "16h • 21h"), (r"y'en a 3 par jour", "y'en a 2 par jour"), (r"il y en a 3\b", "il y en a 2"), (r"\b3 (ENTRETIENS|entretiens|fois) (PAR JOUR|par jour)", r"2 \1 \2")]
-VIDEOS = {"bienvenue.mp4", "bienvenue_14h.mp4", "bienvenue_v3.mp4", "bienvenue_v4.mp4"}  # anciennes vidéos
+VIDEOS = {"bienvenue.mp4", "bienvenue_14h.mp4", "bienvenue_v3.mp4", "bienvenue_v4.mp4", "recrutement.mp4"}  # anciennes vidéos
 RESTE = re.compile(r"\b(10|15|20) ?h\b.*\b(15|20) ?h\b", re.S)  # une heure d'avant, écrite autrement
 
 def video(nom, texte):
     """La vidéo d'aujourd'hui : motivation dans le salon PRIME, recrutement partout ailleurs."""
-    return nom if nom not in VIDEOS else "motivation.mp4" if prime.PRESENTATION[1] in texte else "recrutement.mp4"
+    return nom if nom not in VIDEOS else "motivation.mp4" if prime.PRESENTATION[1] in texte else "recrutement_v2.mp4"
 
 def neuf(texte):
     for avant, apres in CHANGEMENTS:
