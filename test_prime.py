@@ -46,6 +46,10 @@ async def test():
     messages.MODELES["Inviter un ami"] = vrai
     it = MagicMock(response=AsyncMock()); await p.BoutonInviter().callback(it)
     assert it.response.send_message.call_args.args == (p.INVITATION,) and p.INVITATION in vrai[2] and "18 ans" not in vrai[2]
+    # les étapes sont renumérotées : le message est modifié, pas doublé ; plus de vidéo dans « lien »
+    g, vieux, bots = monde(); warm = next(s for s in g.channels if s.name.endswith("le-warm-up")); av = vieux(warm, "## :prime_fusee: ÉTAPE 3 : LE WARM-UP", MOI); av.edit = AsyncMock(); await p.installer(bots, g)
+    assert warm.msgs == [av]; ed = av.edit.call_args.kwargs; assert "ÉTAPE 2 : LE WARM-UP" in str(ed["view"].to_components()) and "étape 3 :" in str(ed["view"].to_components())
+    lien = next(s for s in g.channels if s.name.endswith("』lien")); assert ".mp4" not in str(lien.msgs[0].components[0].to_dict()) and "vidéo" not in str(lien.msgs[0].components[0].to_dict())
     # sans PRIME : Estelle poste l'invitation une fois, puis PRIME la reprend
     g, vieux, bots = monde(); e = N(wait_until_ready=AsyncMock(), get_guild=lambda i: g)
     await p.secours(e); await p.secours(e)

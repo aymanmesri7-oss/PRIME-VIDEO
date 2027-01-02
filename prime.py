@@ -239,7 +239,8 @@ async def _installer(prime, guild):
         if not salon:
             bilan.append(f"❌ {nom} : salon introuvable")
             continue
-        marque = titre(messages.MODELES[modele][2]) if modele else rangs.TITRE
+        # une étape change de numéro : c'est le même message, on le met à jour
+        marque = rangs.TITRE if not modele else "ÉTAPE " if modele.startswith("Étape ") else titre(messages.MODELES[modele][2])
         try:
             miens = await trouves(salon, prime.user.id, marque)
             if modele:
